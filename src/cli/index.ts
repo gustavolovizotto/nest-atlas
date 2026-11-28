@@ -4,6 +4,7 @@ import { buildAppMap } from "../map/build-map";
 import { serveStdio } from "../mcp/server";
 import { ProjectDetectionError } from "../project/detect";
 import { toolVersion } from "../util/version";
+import { runGuidelines } from "../guidelines/apply";
 import { runDoctor } from "./doctor";
 import { initProject } from "./init";
 import { renderFailure, renderSummary } from "./render";
@@ -16,6 +17,7 @@ Usage:
   nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
   nest-atlas map [options]     Print a map of the app in the current directory
   nest-atlas doctor            Check that this project can be mapped, and what to fix if not
+  nest-atlas guidelines        Write how this app is wired into AGENTS.md / CLAUDE.md, for AI agents
 
 Options:
   --cwd <dir>        Project directory (default: current directory)
@@ -24,7 +26,10 @@ Options:
   --json             map: print the full map as JSON instead of a summary
   --no-cache         map: ignore the stored map and load the app again
   --timeout <ms>     map: give up loading the app after this long (default: 60000)
-  --print            init: show the configuration without writing it
+  --print            init, guidelines: show what would be written without writing it
+  --check            guidelines: exit 1 if the block in the files is missing or out of date
+  --file <name>      guidelines: file to write to; repeat for several
+                     (default: AGENTS.md and CLAUDE.md if present, else AGENTS.md)
   -h, --help         Show this help
   -v, --version      Show the version
 
@@ -39,6 +44,8 @@ async function main(argv: string[]): Promise<number> {
       json: { type: "boolean", default: false },
       "no-cache": { type: "boolean", default: false },
       print: { type: "boolean", default: false },
+      check: { type: "boolean", default: false },
+      file: { type: "string", multiple: true },
       entry: { type: "string" },
       cwd: { type: "string" },
       timeout: { type: "string" },
@@ -79,6 +86,35 @@ async function main(argv: string[]): Promise<number> {
       console.log("\nRestart your AI agent in this project so it picks up the new server.");
     }
     return 0;
+  }
+
+  if (command === "guidelines") {
+    const result = await runGuidelines({
+      cwd,
+      entry: values.entry,
+      files: values.file,
+      check: values.check,
+      print: values.print,
+    });
+    if (!result.ok) {
+      console.error(renderFailure(result.failure));
+      return 1;
+    }
+    if (values.print) {
+      console.log(result.block);
+      return 0;
+    }
+    const messages = {
+      created: "created with the guidelines block",
+      updated: "guidelines block updated",
+      unchanged: "already up to date",
+      stale: "OUT OF DATE: the app changed since the block was generated",
+      missing: "MISSING: no nest-atlas block in this file",
+    };
+    for (const outcome of result.outcomes) console.log(`${outcome.file}: ${messages[outcome.status]}`);
+    const failed = result.outcomes.some((outcome) => outcome.status === "stale" || outcome.status === "missing");
+    if (failed) console.log("", "Run `npx nest-atlas guidelines` and commit the result.");
+    return failed ? 1 : 0;
   }
 
   if (command === "doctor") {

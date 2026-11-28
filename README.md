@@ -21,7 +21,7 @@ No: UsersModule cannot inject it yet. To make it injectable:
 ## Install
 
 ```bash
-npm install -D https://github.com/gustavolovizotto/nest-atlas/releases/download/v1.0.0/nest-atlas-1.0.0.tgz
+npm install -D https://github.com/gustavolovizotto/nest-atlas/releases/download/v1.1.0/nest-atlas-1.1.0.tgz
 npx nest-atlas init
 ```
 
@@ -73,6 +73,27 @@ Input:
     nickname?: string  @IsOptional @IsString
 ```
 
+## Guidelines for agents, generated from the app
+
+```bash
+npx nest-atlas guidelines
+```
+
+Writes a section into your `AGENTS.md` and `CLAUDE.md` (creating `AGENTS.md` if neither exists) that describes how this app is wired: the modules with their imports and exports, the direction of dependencies between them, what applies to every route, where files go, and the project's commands. It is written from the map, not from a template, and each convention comes with how many cases follow it:
+
+```markdown
+- `OrdersModule` (`src/orders/orders.module.ts`): imports `UsersModule`; exports nothing; 2 routes
+- `AuthGuard` (guard) runs on every route; it is registered in `AppModule`. Do not add it to controllers.
+- Inside a module folder: services in `services/` (all 8); DTOs in `dto/` (26 of 29).
+- Tests live in a `__tests__/` folder next to the code (46 of 47 test files).
+```
+
+The section sits between two markers. Everything outside them is yours and is never touched.
+
+`npx nest-atlas guidelines --check` exits 1 when the section no longer matches the app, so CI can catch instructions that went stale. `--print` shows the section without writing; `--file <name>` picks the file.
+
+It states what the code shows. Rules about intent (why a boundary exists, how to write a migration, what language to name things in) still have to be written by a person.
+
 ## How it works
 
 Two engines build one map of your app.
@@ -90,7 +111,7 @@ The map is cached and rebuilt only when a source file changes, so each answer re
 - It never changes your code, your database or your configuration.
 - It makes no network requests and collects no telemetry.
 - It never prints the value of an environment variable, only its name.
-- Installing it runs no script and writes nothing to your project. Only `init` writes, and only `.mcp.json`.
+- Installing it runs no script and writes nothing to your project. Only `init` writes `.mcp.json`, and only `guidelines` writes its own section of your agent files.
 
 Code that runs while your files are being imported (top-level statements, `forRoot()` calls) does run, as it would in any tool that loads your app.
 
@@ -131,6 +152,7 @@ nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
 nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
 nest-atlas map [--json]      Print a map of the app
 nest-atlas doctor            Check that this project can be mapped, and what to fix if not
+nest-atlas guidelines        Write how the app is wired into AGENTS.md / CLAUDE.md (--check, --print, --file)
 ```
 
 `--cwd <dir>` points at another project. `--entry <file>#<ExportName>` names the root module when it is not `src/app.module.ts#AppModule`.

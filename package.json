@@ -1,6 +1,6 @@
 {
   "name": "nest-atlas",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Stop letting AI guess your NestJS app: an MCP server that lets AI coding agents ask the app what it is made of.",
   "license": "MIT",
   "author": "Gustavo Lovizotto Tesin",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- `nest-atlas guidelines`: writes a section describing how the app is wired into `AGENTS.md` and `CLAUDE.md`, generated from the map. Conventions are reported with how many cases follow them. Text outside the section's markers is never touched.
+- `guidelines --check` exits 1 when the section is missing or no longer matches the app, for CI.
+- `guidelines --print` and `--file`.
+
 ## 1.0.0
 
 First release.
