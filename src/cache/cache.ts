@@ -1,0 +1,94 @@
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { APP_MAP_SCHEMA_VERSION, AppMapSchema, type AppMap } from "../model/app-map";
+import type { ProjectInfo } from "../project/detect";
+
+const SOURCE_EXTENSIONS = new Set([".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"]);
+const SKIPPED_DIRS = new Set(["node_modules", ".git", "coverage"]);
+const CONFIG_FILES = ["package.json", "tsconfig.json", "tsconfig.build.json", "nest-cli.json"];
+
+function listSourceFiles(dir: string, found: string[] = []): string[] {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRS.has(entry.name)) listSourceFiles(full, found);
+    } else if (SOURCE_EXTENSIONS.has(path.extname(entry.name))) {
+      found.push(full);
+    }
+  }
+  return found;
+}
+
+/**
+ * Fingerprint of everything that can change the map: the tool itself, how the app is loaded,
+ * the installed Nest version, the project's config files and every source file's content.
+ */
+export function computeCacheKey(project: ProjectInfo, toolVersion: string): string {
+  const hash = createHash("sha256");
+  hash.update(
+    JSON.stringify([
+      toolVersion,
+      APP_MAP_SCHEMA_VERSION,
+      project.loader,
+      path.relative(project.root, project.entryFile),
+      project.exportName,
+    ]),
+  );
+  const files = [
+    ...CONFIG_FILES.map((name) => path.join(project.root, name)),
+    path.join(project.root, "node_modules", "@nestjs", "core", "package.json"),
+    ...project.sourceRoots.flatMap((dir) => listSourceFiles(dir)).sort(),
+  ];
+  for (const file of files) {
+    let content: Buffer;
+    try {
+      content = fs.readFileSync(file);
+    } catch {
+      continue;
+    }
+    hash.update(path.relative(project.root, file));
+    hash.update("\0");
+    hash.update(content);
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+
+export function cacheFileOf(project: ProjectInfo): string {
+  const nodeModules = path.join(project.root, "node_modules");
+  const base = fs.existsSync(nodeModules)
+    ? path.join(nodeModules, ".cache", "nest-atlas")
+    : path.join(project.root, ".nest-atlas");
+  return path.join(base, "app-map.json");
+}
+
+export function readCachedMap(project: ProjectInfo, key: string): AppMap | null {
+  try {
+    const stored = JSON.parse(fs.readFileSync(cacheFileOf(project), "utf8")) as {
+      key?: unknown;
+      map?: unknown;
+    };
+    if (stored.key !== key) return null;
+    const parsed = AppMapSchema.safeParse(stored.map);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedMap(project: ProjectInfo, key: string, map: AppMap): void {
+  const file = cacheFileOf(project);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ key, map }));
+  } catch {
+    // A cache that cannot be written only costs time on the next run.
+  }
+}

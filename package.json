@@ -1,0 +1,32 @@
+{
+  "name": "nest-atlas",
+  "version": "0.0.1",
+  "description": "Stop letting AI guess your NestJS app: introspection tools for AI coding agents.",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "nest-atlas": "dist/cli/index.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && vitest run",
+    "fixtures:install": "npm install --prefix fixtures --no-audit --no-fund"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.0.0"
+  }
+}
