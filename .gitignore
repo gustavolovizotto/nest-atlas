@@ -6,3 +6,5 @@ coverage/
 fixtures/**/dist/
 fixtures-matrix/*/src/
 fixtures/.tmp-*/
+eval/private/
+eval/out/
