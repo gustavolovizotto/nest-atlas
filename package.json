@@ -1,16 +1,37 @@
 {
   "name": "nest-atlas",
-  "version": "0.0.1",
-  "description": "Stop letting AI guess your NestJS app: introspection tools for AI coding agents.",
+  "version": "1.0.0",
+  "description": "Stop letting AI guess your NestJS app: an MCP server that lets AI coding agents ask the app what it is made of.",
   "license": "MIT",
-  "private": true,
+  "author": "Gustavo Lovizotto Tesin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gustavolovizotto/nest-atlas.git"
+  },
+  "homepage": "https://github.com/gustavolovizotto/nest-atlas#readme",
+  "bugs": {
+    "url": "https://github.com/gustavolovizotto/nest-atlas/issues"
+  },
+  "keywords": [
+    "nestjs",
+    "nest",
+    "mcp",
+    "model-context-protocol",
+    "ai",
+    "claude-code",
+    "cursor",
+    "agents",
+    "introspection",
+    "dependency-injection"
+  ],
   "bin": {
     "nest-atlas": "dist/cli/index.js"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ],
   "engines": {
     "node": ">=20"
@@ -19,7 +40,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && vitest run",
-    "fixtures:install": "node scripts/install-fixtures.mjs"
+    "fixtures:install": "node scripts/install-fixtures.mjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

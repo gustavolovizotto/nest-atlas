@@ -8,3 +8,6 @@ fixtures-matrix/*/src/
 fixtures/.tmp-*/
 eval/private/
 eval/out/
+PLANO.md
+*.tgz
+release/

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "provider-owner",
+    "question": "Which module provides UsersService, and is it exported from that module?",
+    "expect": ["UsersModule", "export"]
+  },
+  {
+    "id": "can-inject",
+    "question": "As the code stands, can a provider inside UsersModule inject OrdersService? If not, what exactly would have to change, and what problem would that change create?",
+    "expect": ["\\b(no|cannot|can't|not)\\b", "export", "circular"]
+  },
+  {
+    "id": "public-routes",
+    "question": "Which HTTP routes can be reached without authentication? List them with method and path.",
+    "expect": ["GET\\W+(/api)?/users"]
+  },
+  {
+    "id": "global-modules",
+    "question": "Which modules are global in this app, meaning their exports can be injected anywhere without importing the module?",
+    "expect": ["SharedModule"]
+  }
+]
