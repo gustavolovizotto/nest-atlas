@@ -167,7 +167,7 @@ What this does and does not show:
 
 - On an app this size the agent is already right most of the time by reading files. The gain is mostly speed and cost, about a third less of each.
 - The one question it got wrong both times without the tool was "which modules are global?". The answer lives in how libraries behave at runtime, which is not in your source.
-- The tool has a fixed cost: its definitions take about 2,500 tokens per request. For a one-file lookup the agent was cheaper without it (6 of the 16 questions).
+- The tool has a fixed cost: its definitions took about 2,500 tokens per request when this was measured, with 13 tools, and take about 3,100 now, with 15. For a one-file lookup the agent was cheaper without it (6 of the 16 questions).
 - I wrote the questions, and they are the structural kind the tool is built for. This is not a benchmark of coding ability, and I have not measured larger apps or code-writing tasks.
 
 Method, per-question numbers and the harness to run it on your own app: [docs/EVALUATION.md](docs/EVALUATION.md).
