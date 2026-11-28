@@ -23,7 +23,7 @@ describe("basic app", () => {
     expect(map.project.name).toBe("fixture-basic");
     expect(map.project.nestVersion).toMatch(/^11\./);
     expect(map.project.platform).toBe("express");
-    expect(map.engine.probe.initError).toBeNull();
+    expect(map.engine.probe?.initError).toBeNull();
   });
 
   it("separates the app's modules from Nest's own", () => {
@@ -33,6 +33,7 @@ describe("basic app", () => {
 
   it("locates app classes by a path relative to the project", () => {
     expect(moduleNamed(map, "UsersModule").file).toBe("src/users/users.module.ts");
+    expect(moduleNamed(map, "UsersModule").line).toBeGreaterThan(1);
     expect(providerNamed(map, "UsersService").file).toBe("src/users/users.service.ts");
   });
 
@@ -95,7 +96,7 @@ describe("app with circular modules and a dynamic module", () => {
 
   it("maps the app without instantiating providers or running lifecycle hooks", () => {
     // ConnectionService throws from its constructor and from onModuleInit.
-    expect(map.engine.probe.initError).toBeNull();
+    expect(map.engine.probe?.initError).toBeNull();
     expect(providerNamed(map, "ConnectionService").exported).toBe(true);
   });
 
@@ -135,27 +136,38 @@ describe("compiled build as the source", () => {
   it("maps the same app from dist as from source", async () => {
     const fromSource = await mapOf("basic", { loader: "ts-node" });
     const fromDist = await mapOf("basic", { loader: "dist" });
-    expect(fromDist.engine.probe.loader).toBe("dist");
+    expect(fromDist.engine.probe?.loader).toBe("dist");
     expect(appModuleNames(fromDist)).toEqual(appModuleNames(fromSource));
     expect(fromDist.routes.map((route) => route.id)).toEqual(fromSource.routes.map((route) => route.id));
-    expect(providerNamed(fromDist, "UsersService").file).toBe("dist/users/users.service.js");
+    // Loaded from dist, but pointed at the source the developer edits.
+    expect(providerNamed(fromDist, "UsersService").file).toBe("src/users/users.service.ts");
   });
 });
 
 describe("app that fails while being imported", () => {
-  it("returns the failure with the app's own error instead of throwing", async () => {
+  it("maps it from the source alone and says why the app was not loaded", async () => {
     const result = await buildAppMap({ cwd: fixture("broken-import"), useCache: false });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.failure.stage).toBe("load-entry");
-    expect(result.failure.message).toBe("REQUIRED_SECRET is required");
+    if (!result.ok) throw new Error("expected a source-only map");
+    const { map } = result;
+    expect(map.engine.probe).toBeNull();
+    expect(map.engine.probeFailure).toEqual({ stage: "load-entry", message: "REQUIRED_SECRET is required" });
+    expect(map.project.nestVersion).toMatch(/^11./);
+    expect(appModuleNames(map)).toEqual(["AppModule"]);
+    expect(map.routes.map((route) => route.id)).toEqual(["GET /health"]);
+    expect(providerNamed(map, "HealthController").dependencies.map((dep) => dep.name)).toEqual(["HealthService"]);
+  });
+
+  it("does not store a source-only map, so the next call tries loading the app again", async () => {
+    await buildAppMap({ cwd: fixture("broken-import"), useCache: false });
+    const again = await buildAppMap({ cwd: fixture("broken-import") });
+    expect(again.ok && again.fromCache).toBe(false);
   });
 
   it("maps it once the environment it needs is present", async () => {
     process.env.REQUIRED_SECRET = "set-for-test";
     try {
       const result = await buildAppMap({ cwd: fixture("broken-import"), useCache: false });
-      expect(result.ok).toBe(true);
+      expect(result.ok && result.map.engine.probe?.loader).toBe("ts-node");
     } finally {
       delete process.env.REQUIRED_SECRET;
     }
@@ -177,14 +189,15 @@ describe("command line", () => {
   it("prints the whole map as JSON with --json", () => {
     const result = run("map", "--cwd", fixture("basic"), "--json");
     expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 1, project: { name: "fixture-basic" } });
+    expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 2, project: { name: "fixture-basic" } });
   });
 
-  it("explains the failure and exits 1 when the app cannot be loaded", () => {
+  it("still prints a map, with a warning, when the app cannot be loaded", () => {
     const result = run("map", "--cwd", fixture("broken-import"), "--no-cache");
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("REQUIRED_SECRET is required");
-    expect(result.stderr).toContain("check your .env");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Mapped from source only");
+    expect(result.stdout).toContain("Warning: REQUIRED_SECRET is required");
+    expect(result.stdout).toContain("Routes:    1 across 1 controllers");
   });
 
   it("says so when the directory is not a NestJS project", () => {

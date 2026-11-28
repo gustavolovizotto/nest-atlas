@@ -11,7 +11,15 @@ export interface ProjectInfo {
   /** Absolute path of the file that exports the root module. */
   entryFile: string;
   exportName: string;
-  loader: LoaderKind;
+  /** How the app can be loaded; null when no way was found, and `loaderProblem` says why. */
+  loader: LoaderKind | null;
+  loaderProblem: string | null;
+  /** Directory holding the TypeScript sources (nest-cli `sourceRoot`, default `src`). */
+  sourceDir: string;
+  /** Whether `sourceDir` has TypeScript files for the static engine to read. */
+  hasSource: boolean;
+  /** The bootstrap file, read by the static engine for what it sets on the app. */
+  mainFile: string;
   /** Extra `node` arguments needed to load the entry file. */
   nodeArgs: string[];
   /** Extra environment variables for the probe process. */
@@ -90,6 +98,20 @@ function outDirOf(root: string): string {
   return path.join(root, "dist");
 }
 
+function hasTypeScript(dir: string, depth = 0): boolean {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  return entries.some((entry) =>
+    entry.isDirectory()
+      ? depth < 6 && entry.name !== "node_modules" && hasTypeScript(path.join(dir, entry.name), depth + 1)
+      : entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts"),
+  );
+}
+
 function hasPathAliases(root: string): boolean {
   const options = readJson(path.join(root, "tsconfig.json"))?.compilerOptions as
     | Record<string, unknown>
@@ -127,17 +149,25 @@ export function detectProject(options: DetectOptions): ProjectInfo {
   const distEntry = distCandidates.find((file) => /\.[cm]?js$/.test(file) && fs.existsSync(file));
 
   const wanted = options.loader ?? (canUseTsNode ? "ts-node" : distEntry ? "dist" : undefined);
+  const hasSource = hasTypeScript(sourceRoot);
+  const common = {
+    root,
+    name,
+    exportName,
+    sourceDir: sourceRoot,
+    hasSource,
+    mainFile: path.join(sourceRoot, "main.ts"),
+  };
 
   if (wanted === "ts-node" && canUseTsNode && tsNodeRegister) {
     const nodeArgs = ["-r", tsNodeRegister];
     const pathsRegister = hasPathAliases(root) ? tryResolve(root, "tsconfig-paths/register") : null;
     if (pathsRegister) nodeArgs.push("-r", pathsRegister);
     return {
-      root,
-      name,
+      ...common,
       entryFile: sourceEntry,
-      exportName,
       loader: "ts-node",
+      loaderProblem: null,
       nodeArgs,
       // Type errors are the compiler's job; the probe only needs the code to run.
       env: { TS_NODE_TRANSPILE_ONLY: "1" },
@@ -147,23 +177,33 @@ export function detectProject(options: DetectOptions): ProjectInfo {
 
   if (wanted === "dist" && distEntry) {
     return {
-      root,
-      name,
+      ...common,
       entryFile: distEntry,
-      exportName,
       loader: "dist",
+      loaderProblem: null,
       nodeArgs: [],
       env: {},
-      sourceRoots: [path.dirname(distEntry)],
+      sourceRoots: hasSource ? [path.dirname(distEntry), sourceRoot] : [path.dirname(distEntry)],
     };
   }
 
-  throw new ProjectDetectionError(
-    `Could not find a way to load the root module of ${name}.`,
-    [
+  const problem = [
       `Looked for ${path.relative(root, sourceEntry)} (needs ts-node installed in the project)`,
       `and for a compiled build at ${distCandidates.map((f) => path.relative(root, f)).join(" or ")}.`,
       "Pass --entry <file>#<ExportName> if the root module lives elsewhere, or build the project first.",
-    ].join(" "),
-  );
+    ].join(" ");
+
+  // Without a way to run the app, its source can still be read.
+  if (hasSource) {
+    return {
+      ...common,
+      entryFile: sourceEntry,
+      loader: null,
+      loaderProblem: problem,
+      nodeArgs: [],
+      env: {},
+      sourceRoots: [sourceRoot],
+    };
+  }
+  throw new ProjectDetectionError(`Could not find a way to load the root module of ${name}.`, problem);
 }

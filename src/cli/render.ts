@@ -35,18 +35,31 @@ export function renderSummary(map: AppMap, fromCache: boolean): string {
   };
 
   const lines = [
-    `${map.project.name}: NestJS ${map.project.nestVersion}` +
+    `${map.project.name}: NestJS ${map.project.nestVersion ?? "(version unknown)"}` +
       (map.project.platform ? ` on ${map.project.platform}` : ""),
-    `Mapped with ${map.engine.probe.loader}` +
-      (fromCache ? " (from cache)" : ` in ${map.engine.probe.elapsedMs} ms`),
+    map.engine.probe
+      ? `Mapped with ${map.engine.probe.loader}` +
+        (fromCache ? " (from cache)" : ` in ${map.engine.probe.elapsedMs} ms`) +
+        (map.engine.static ? `, plus ${map.engine.static.files} source files read` : "")
+      : `Mapped from source only (${map.engine.static?.files ?? 0} files): the app could not be loaded`,
     "",
     `Modules:   ${count(map.modules)}`,
     `Providers: ${count(map.providers.filter((p) => p.kind !== "controller"))}`,
     `Routes:    ${map.routes.length} across ${new Set(map.routes.map((r) => r.controller)).size} controllers`,
   ];
 
-  if (map.engine.probe.initError) {
+  lines.push(
+    `Also:      ${map.entities.length} entities, ${map.handlers.length} event/job handlers, ${map.configKeys.length} config keys`,
+  );
+  if (map.engine.probe?.initError) {
     lines.push("", `Warning: app.init() failed in preview mode: ${map.engine.probe.initError}`);
+  }
+  if (map.engine.probeFailure) {
+    lines.push(
+      "",
+      `Warning: ${map.engine.probeFailure.message}`,
+      "Wiring below is inferred from decorators; dynamic modules and library internals are missing.",
+    );
   }
 
   lines.push("", "Your modules:");

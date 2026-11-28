@@ -16,8 +16,10 @@ const INSTRUCTIONS =
   "nest-atlas answers questions about this NestJS app from the module graph Nest itself builds, " +
   "so the answers reflect how the app is really wired, not a guess from reading files. " +
   "Call app_overview first in a new task. Before creating a provider, call find_provider to check it " +
-  "does not exist; before injecting one, use it to learn which module to import. Before changing a " +
-  "module, call describe_module. All tools are read-only and always reflect the current source.";
+  "does not exist. Before adding a constructor dependency, call how_to_use to learn whether the module " +
+  "can inject it and what to change if not. Before changing a module or an endpoint, call " +
+  "describe_module or describe_route. Before changing a provider others rely on, call who_injects. " +
+  "All tools are read-only and always reflect the current source.";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 

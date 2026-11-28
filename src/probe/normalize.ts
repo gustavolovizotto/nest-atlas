@@ -1,17 +1,13 @@
 import * as path from "node:path";
 import { z } from "zod";
 import {
-  APP_MAP_SCHEMA_VERSION,
-  AppMapSchema,
   EnhancerKindSchema,
-  type AppMap,
   type AppModule,
   type AppProvider,
   type AppRoute,
   type EnhancerKind,
   type Origin,
 } from "../model/app-map";
-import type { LoaderKind } from "../project/detect";
 import type { ProbeSuccess } from "./probe-child";
 
 /**
@@ -77,11 +73,14 @@ const RawGraphSchema = z.looseObject({
 type RawNode = z.infer<typeof RawNodeSchema>;
 
 export interface NormalizeContext {
-  projectName: string;
   projectRoot: string;
-  loader: LoaderKind;
-  toolVersion: string;
-  now?: Date;
+}
+
+/** The module graph as Nest assembled it, in AppMap terms. Source details are added later. */
+export interface ProbeGraph {
+  modules: AppModule[];
+  providers: AppProvider[];
+  routes: AppRoute[];
 }
 
 // Mirrors the Scope enum of @nestjs/common.
@@ -91,6 +90,7 @@ const CLASS_KINDS = new Set(["provider", "controller", "injectable", "middleware
 interface Location {
   origin: Origin;
   file: string | null;
+  line: null;
   package: string | null;
 }
 
@@ -106,12 +106,12 @@ function packageOf(file: string): string | null {
 function locate(file: string | undefined, root: string): Location | null {
   if (!file) return null;
   const pkg = packageOf(file);
-  if (pkg) return { origin: "library", file: null, package: pkg };
+  if (pkg) return { origin: "library", file: null, line: null, package: pkg };
   const relative = path.relative(root, file);
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    return { origin: "library", file: null, package: null };
+    return { origin: "library", file: null, line: null, package: null };
   }
-  return { origin: "app", file: relative.split(path.sep).join("/"), package: null };
+  return { origin: "app", file: relative.split(path.sep).join("/"), line: null, package: null };
 }
 
 function enhancerKind(value: string | undefined): EnhancerKind | null {
@@ -127,7 +127,7 @@ function versionOf(...candidates: unknown[]): string | null {
   return null;
 }
 
-export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeContext): AppMap {
+export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeContext): ProbeGraph {
   const graph = RawGraphSchema.parse(probe.graph);
   const nodes = Object.values(graph.nodes);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
@@ -140,18 +140,18 @@ export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeCont
     moduleLocation.set(
       node.id,
       node.metadata.internal
-        ? { origin: "core", file: null, package: "@nestjs/core" }
-        : (located ?? { origin: "library", file: null, package: null }),
+        ? { origin: "core", file: null, line: null, package: "@nestjs/core" }
+        : (located ?? { origin: "library", file: null, line: null, package: null }),
     );
   }
 
   const locationOfClass = (node: RawNode): Location => {
-    if (node.metadata.internal) return { origin: "core", file: null, package: "@nestjs/core" };
+    if (node.metadata.internal) return { origin: "core", file: null, line: null, package: "@nestjs/core" };
     const located = locate(probe.files[node.id], context.projectRoot);
     if (located) return located;
     // No class behind the token (repositories, values, factories): it belongs where its module does.
     const owner = node.parent ? moduleLocation.get(node.parent) : undefined;
-    return { origin: owner?.origin ?? "library", file: null, package: owner?.package ?? null };
+    return { origin: owner?.origin ?? "library", file: null, line: null, package: owner?.package ?? null };
   };
 
   const modules = new Map<string, AppModule>();
@@ -165,6 +165,7 @@ export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeCont
       global: node.metadata.global ?? false,
       dynamic: node.metadata.dynamic ?? false,
       imports: [],
+      declaredImports: null,
       reexports: probe.reexports[node.id] ?? [],
       providers: [],
       controllers: [],
@@ -236,6 +237,7 @@ export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeCont
         handler: entry.methodName,
         moduleName: controller.moduleName,
         version: versionOf(entry.metadata.methodVersion, entry.metadata.controllerVersion),
+        source: null,
       });
     }
   }
@@ -248,20 +250,9 @@ export function normalizeProbeResult(probe: ProbeSuccess, context: NormalizeCont
     );
   }
 
-  return AppMapSchema.parse({
-    schemaVersion: APP_MAP_SCHEMA_VERSION,
-    generatedAt: (context.now ?? new Date()).toISOString(),
-    tool: { name: "nest-atlas", version: context.toolVersion },
-    project: {
-      name: context.projectName,
-      nestVersion: probe.nestVersion,
-      platform: probe.platform,
-    },
-    engine: {
-      probe: { loader: context.loader, elapsedMs: probe.elapsedMs, initError: probe.initError },
-    },
+  return {
     modules: [...modules.values()].sort(byName),
     providers: [...providers.values()].sort(byName),
     routes: routes.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method)),
-  } satisfies AppMap);
+  };
 }

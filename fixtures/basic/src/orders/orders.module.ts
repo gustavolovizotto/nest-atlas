@@ -12,7 +12,7 @@ import { RequestContext } from "./request-context";
     OrdersService,
     RequestContext,
     RolesGuard,
-    { provide: ORDERS_CONFIG, useValue: { maxItems: 10 } },
+    { provide: ORDERS_CONFIG, useValue: { maxItems: Number(process.env.ORDERS_MAX_ITEMS ?? 10) } },
   ],
 })
 export class OrdersModule {}

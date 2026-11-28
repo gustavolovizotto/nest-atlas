@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AppMap, AppModule, AppProvider } from "../model/app-map";
 import {
+  at,
   controllersOf,
   declaredImports,
   defineTool,
@@ -24,7 +25,7 @@ function providerLine(provider: AppProvider): string {
     provider.globalEnhancer ? "applies app-wide" : null,
     provider.scope !== "DEFAULT" ? `${provider.scope.toLowerCase()}-scoped` : null,
   ].filter(Boolean);
-  const location = provider.origin === "app" && provider.file ? ` (${provider.file})` : "";
+  const location = provider.origin === "app" && provider.file ? ` (${at(provider.file, provider.line)})` : "";
   return `- ${provider.name}${location}: ${tags.join(", ")}`;
 }
 
@@ -49,7 +50,7 @@ function describe(map: AppMap, mod: AppModule): string {
   if (controllers.length > 0) {
     lines.push("", `Controllers (${controllers.length}):`);
     for (const controller of controllers) {
-      lines.push(`- ${controller.name}${controller.file ? ` (${controller.file})` : ""}`);
+      lines.push(`- ${controller.name}${controller.file ? ` (${at(controller.file, controller.line)})` : ""}`);
       for (const route of routesOf(map, controller)) {
         const enhancers = routeEnhancers(map, route).map((e) => `${e.kind} ${e.name}`);
         lines.push(

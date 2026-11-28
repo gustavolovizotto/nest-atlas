@@ -5,8 +5,9 @@ import {
   defineTool,
   globalModules,
   isDeclaredProvider,
+  bootstrapLines,
+  engineNote,
   list,
-  MAIN_TS_NOTE,
   plural,
   where,
 } from "./shared";
@@ -25,7 +26,7 @@ export const appOverview = defineTool({
     const controllers = map.providers.filter((p) => p.kind === "controller");
 
     const lines = [
-      `${map.project.name}: NestJS ${map.project.nestVersion}` +
+      `${map.project.name}: NestJS ${map.project.nestVersion ?? "(version unknown)"}` +
         (map.project.platform ? ` on ${map.project.platform}` : ""),
       `${plural(appModules.length, "app module")}, ${plural(appProviders.length, "app provider")}, ` +
         `${plural(controllers.length, "controller")}, ${plural(map.routes.length, "route")}.`,
@@ -60,10 +61,16 @@ export const appOverview = defineTool({
       }
     }
 
-    if (map.engine.probe.initError) {
-      lines.push("", `Warning: the app reported an error while initializing, so this map may be partial: ${map.engine.probe.initError}`);
-    }
-    lines.push("", MAIN_TS_NOTE);
+    const more = [
+      map.entities.length ? `${plural(map.entities.length, "entity", "entities")} (list_entities)` : null,
+      map.handlers.length ? `${plural(map.handlers.length, "event/job handler")} (list_handlers)` : null,
+      map.configKeys.length ? `${plural(map.configKeys.length, "config key")} (config_keys)` : null,
+    ].filter(Boolean);
+    if (more.length > 0) lines.push("", `Also mapped: ${more.join(", ")}.`);
+
+    lines.push("", ...bootstrapLines(map));
+    const note = engineNote(map);
+    if (note.length > 0) lines.push("", ...note);
     return lines.join("\n");
   },
 });

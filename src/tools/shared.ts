@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppMap, AppModule, AppProvider, AppRoute } from "../model/app-map";
+import type { AppMap, AppModule, AppProvider, AppRoute, Decorator, Shape } from "../model/app-map";
 
 /**
  * A tool answers one question about the app, reading only the AppMap.
@@ -25,11 +25,19 @@ export function defineTool<Shape extends z.ZodRawShape>(tool: {
 }
 
 /** Where a module or provider lives, in the shortest useful form. */
-export function where(item: { origin: string; file: string | null; package: string | null }): string {
-  if (item.origin === "app") return item.file ?? "file unknown";
+export function where(item: {
+  origin: string;
+  file: string | null;
+  line?: number | null;
+  package: string | null;
+}): string {
+  if (item.origin === "app") return item.file ? at(item.file, item.line) : "file unknown";
   if (item.origin === "core") return "NestJS core";
   return item.package ?? "library";
 }
+
+/** `file:line`, the form editors and agents can jump to. */
+export const at = (file: string, line?: number | null) => (line ? `${file}:${line}` : file);
 
 const normalize = (name: string) => name.trim().toLowerCase();
 const withoutSuffix = (name: string) => normalize(name).replace(/module$/, "");
@@ -53,13 +61,21 @@ export function suggest(candidates: string[], query: string, max = 5): string[] 
 
 export const moduleIndex = (map: AppMap) => new Map(map.modules.map((mod) => [mod.id, mod]));
 
-/** Modules a module imports by declaration. Global and core modules reach everyone, so they are left out. */
+/**
+ * Modules a module imports by declaration, as opposed to the global modules it merely sees.
+ * Read from the @Module decorator when the source is available; otherwise approximated by
+ * leaving global and core modules out.
+ */
 export function declaredImports(map: AppMap, mod: AppModule): AppModule[] {
   const byId = moduleIndex(map);
-  return mod.imports
+  const visible = mod.imports
     .map((id) => byId.get(id))
-    .filter((imported): imported is AppModule => Boolean(imported))
-    .filter((imported) => !imported.global && imported.origin !== "core");
+    .filter((imported): imported is AppModule => Boolean(imported));
+  if (mod.declaredImports) {
+    const declared = new Set(mod.declaredImports);
+    return visible.filter((imported) => declared.has(imported.name));
+  }
+  return visible.filter((imported) => !imported.global && imported.origin !== "core");
 }
 
 export const globalModules = (map: AppMap) =>
@@ -107,6 +123,69 @@ export function list(names: string[], empty = "none"): string {
   return names.length > 0 ? names.join(", ") : empty;
 }
 
-/** What the runtime engine cannot see. Stated in answers so the agent does not over-trust them. */
-export const MAIN_TS_NOTE =
-  "Not visible here: anything set up in main.ts (global prefix, versioning, app.useGlobalPipes/Guards/Filters).";
+const isSwagger = (decorator: Decorator) => decorator.name.startsWith("Api");
+const ENHANCER_DECORATORS = new Set(["UseGuards", "UsePipes", "UseInterceptors", "UseFilters"]);
+
+export const showDecorator = (decorator: Decorator) =>
+  `@${decorator.name}${decorator.args ? `(${decorator.args})` : ""}`;
+
+/**
+ * Decorators worth a line in an answer: the app's own (@Public, @Roles, @RequirePermission...).
+ * Swagger ones describe documentation, and @Use* ones are already reported as enhancers.
+ */
+export const meaningfulDecorators = <T extends Decorator>(decorators: T[]) =>
+  decorators.filter((decorator) => !isSwagger(decorator) && !ENHANCER_DECORATORS.has(decorator.name));
+
+/** A DTO or entity-like class, one property per line with its validators. */
+export function renderShape(shape: Shape, indent = "  "): string[] {
+  const lines = [
+    `${shape.name} (${at(shape.file, shape.line)})${shape.extends ? ` extends ${shape.extends}` : ""}`,
+  ];
+  for (const property of shape.properties) {
+    const validators = meaningfulDecorators(property.decorators).map(showDecorator).join(" ");
+    lines.push(
+      `${indent}${property.name}${property.optional ? "?" : ""}: ${property.type}${validators ? `  ${validators}` : ""}`,
+    );
+  }
+  if (shape.properties.length === 0) lines.push(`${indent}(no own properties)`);
+  return lines;
+}
+
+/** Says how much to trust the wiring in an answer. Empty when Nest itself reported the graph. */
+export function engineNote(map: AppMap): string[] {
+  if (map.engine.probe) {
+    return map.engine.probe.initError
+      ? [
+          `Warning: the app reported an error while initializing, so this may be partial: ${map.engine.probe.initError}`,
+        ]
+      : [];
+  }
+  return [
+    `Note: the app could not be loaded (${map.engine.probeFailure?.message ?? "unknown reason"}), so this was read from the source alone. ` +
+      "Modules, providers and routes come from the decorators; what dynamic modules and libraries register at runtime is missing.",
+  ];
+}
+
+/** What main.ts sets on the app, or why that is unknown. */
+export function bootstrapLines(map: AppMap): string[] {
+  const bootstrap = map.bootstrap;
+  if (!bootstrap) {
+    return [
+      "Not visible here: anything set up in main.ts (global prefix, versioning, app.useGlobalPipes/Guards/Filters).",
+    ];
+  }
+  const facts = [
+    bootstrap.globalPrefix ? `global prefix "${bootstrap.globalPrefix}" (prepend it to every route path)` : null,
+    bootstrap.versioning ? `versioning ${bootstrap.versioning}` : null,
+    bootstrap.globalPipes.length ? `global pipes: ${bootstrap.globalPipes.join(", ")}` : null,
+    bootstrap.globalGuards.length ? `global guards: ${bootstrap.globalGuards.join(", ")}` : null,
+    bootstrap.globalInterceptors.length
+      ? `global interceptors: ${bootstrap.globalInterceptors.join(", ")}`
+      : null,
+    bootstrap.globalFilters.length ? `global filters: ${bootstrap.globalFilters.join(", ")}` : null,
+    bootstrap.cors ? "CORS enabled" : null,
+  ].filter(Boolean);
+  return [
+    `Set in ${bootstrap.file}: ${facts.length ? facts.join("; ") : "nothing that changes routing or enhancers"}.`,
+  ];
+}

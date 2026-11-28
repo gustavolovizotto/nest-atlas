@@ -1,6 +1,18 @@
 import { z } from "zod";
 import type { AppRoute } from "../model/app-map";
-import { appWideEnhancers, defineTool, matchModules, plural, routeEnhancers, suggest } from "./shared";
+import {
+  appWideEnhancers,
+  at,
+  bootstrapLines,
+  defineTool,
+  engineNote,
+  matchModules,
+  meaningfulDecorators,
+  plural,
+  routeEnhancers,
+  showDecorator,
+  suggest,
+} from "./shared";
 
 export const listRoutes = defineTool({
   name: "list_routes",
@@ -65,7 +77,9 @@ export const listRoutes = defineTool({
         : `${plural(matching.length, "route")}, showing ${offset + 1}-${offset + page.length}:`,
     ];
 
-    const controllerFile = new Map(map.providers.map((provider) => [provider.id, provider.file]));
+    const controllerFile = new Map(
+      map.providers.map((provider) => [provider.id, provider.file ? at(provider.file, provider.line) : null]),
+    );
     let currentController = "";
     for (const route of page) {
       if (route.controllerId !== currentController) {
@@ -73,7 +87,12 @@ export const listRoutes = defineTool({
         const file = controllerFile.get(route.controllerId);
         lines.push("", `${route.controller} [${route.moduleName}]${file ? ` (${file})` : ""}`);
       }
-      const enhancers = routeEnhancers(map, route).map((e) => `${e.kind} ${e.name}`);
+      const enhancers = [
+        ...routeEnhancers(map, route).map((e) => `${e.kind} ${e.name}`),
+        ...meaningfulDecorators((route.source?.decorators ?? []).filter((d) => d.on === "handler")).map(
+          showDecorator,
+        ),
+      ];
       lines.push(
         `  ${route.method} ${route.path} -> ${route.handler}` +
           (route.version ? `  v${route.version}` : "") +
@@ -87,7 +106,9 @@ export const listRoutes = defineTool({
       appWide.length
         ? `Applied to every route by the app: ${appWide.join(", ")}.`
         : "No app-wide guards, pipes, interceptors or filters are registered through modules.",
-      "Not visible here: custom decorators on handlers (e.g. @Public, @Roles) and anything set up in main.ts.",
+      ...bootstrapLines(map),
+      "Use describe_route for one route's parameters, body and response types.",
+      ...engineNote(map),
     );
     if (offset + page.length < matching.length) {
       lines.push(`More routes available: call again with offset ${offset + page.length}.`);
