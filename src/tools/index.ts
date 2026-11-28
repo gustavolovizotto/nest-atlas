@@ -7,9 +7,10 @@ import { describeRoute } from "./describe-route";
 import { findProvider } from "./find-provider";
 import { listModules } from "./list-modules";
 import { listRoutes } from "./list-routes";
+import { addNote, listNotes } from "./notes";
 import type { Tool } from "./shared";
 
-export type { Tool } from "./shared";
+export type { Tool, ToolContext } from "./shared";
 
 export const TOOLS: Tool[] = [
   appOverview,
@@ -25,4 +26,6 @@ export const TOOLS: Tool[] = [
   listHandlers,
   configKeys,
   diagnose,
+  listNotes,
+  addNote,
 ];

@@ -21,7 +21,7 @@ No: UsersModule cannot inject it yet. To make it injectable:
 ## Install
 
 ```bash
-npm install -D https://github.com/gustavolovizotto/nest-atlas/releases/download/v1.1.0/nest-atlas-1.1.0.tgz
+npm install -D https://github.com/gustavolovizotto/nest-atlas/releases/download/v2.0.0/nest-atlas-2.0.0.tgz
 npx nest-atlas init
 ```
 
@@ -51,8 +51,10 @@ Requirements: Node.js 20 or newer, NestJS 10, 11 or 12, Express or Fastify.
 | `list_handlers` | What runs outside HTTP: event listeners, cron jobs, queue processors? |
 | `config_keys` | Which environment variables does the app read, and where? |
 | `diagnose` | Circular imports, duplicate registrations, unused providers, unguarded routes |
+| `add_note` | Record what the code does not show about a module, route, provider or entity |
+| `list_notes` | Browse the team's notes and find the ones whose target no longer exists |
 
-All tools are read-only. Answers are short text with `file:line` locations.
+Every tool is read-only except `add_note`, which writes one file in `.atlas/notes/`. Answers are short text with `file:line` locations.
 
 ```text
 > describe_route { path: "/users", method: "POST" }
@@ -94,6 +96,41 @@ The section sits between two markers. Everything outside them is yours and is ne
 
 It states what the code shows. Rules about intent (why a boundary exists, how to write a migration, what language to name things in) still have to be written by a person.
 
+## Team notes, anchored to the code
+
+Some knowledge is not in the code: why a boundary exists, a trap someone fell into, a constraint from outside. Agents rediscover it every session, or never do.
+
+With `add_note` an agent (or you, by writing the file) records it against the thing it is about:
+
+```text
+> add_note { anchor: "module:UsersModule", title: "Users are soft-deleted",
+             body: "Never issue DELETE on the users table. Use the archive flow instead." }
+
+Saved .atlas/notes/usersmodule-users-are-soft-deleted.md, anchored to module:UsersModule.
+```
+
+From then on the note comes with every answer about that module, for every person and agent on the team:
+
+```text
+> describe_module { name: "UsersModule" }
+
+UsersModule (src/users/users.module.ts:11)
+...
+Team notes (1), written by people and agents who worked on this:
+- Users are soft-deleted [2026-11-28]
+    Never issue DELETE on the users table. Use the archive flow instead.
+```
+
+Notes are plain Markdown files in `.atlas/notes/`, meant to be committed and reviewed like code. An anchor is `module:<Name>`, `provider:<Name>`, `route:<METHOD> <path>`, `entity:<Name>` or `app`.
+
+Because the anchor is checked against the app's map, a note does not silently rot: when the module, route or class it describes is renamed or removed, the note is reported as orphaned.
+
+```bash
+npx nest-atlas notes --check   # exits 1 if a note points at something that no longer exists
+```
+
+Notes are text that agents will read later. Review them in pull requests the way you review code, and do not put secrets in them.
+
 ## How it works
 
 Two engines build one map of your app.
@@ -108,10 +145,10 @@ The map is cached and rebuilt only when a source file changes, so each answer re
 
 ### What it does not do
 
-- It never changes your code, your database or your configuration.
+- It never changes your source code, your database or your configuration.
 - It makes no network requests and collects no telemetry.
 - It never prints the value of an environment variable, only its name.
-- Installing it runs no script and writes nothing to your project. Only `init` writes `.mcp.json`, and only `guidelines` writes its own section of your agent files.
+- Installing it runs no script and writes nothing to your project. It writes in three places, each only when asked: `init` writes `.mcp.json`, `guidelines` writes its own section of your agent files, and `add_note` writes a file in `.atlas/notes/`.
 
 Code that runs while your files are being imported (top-level statements, `forRoot()` calls) does run, as it would in any tool that loads your app.
 
@@ -153,6 +190,7 @@ nest-atlas mcp               Start the MCP server on stdio (what your AI agent r
 nest-atlas map [--json]      Print a map of the app
 nest-atlas doctor            Check that this project can be mapped, and what to fix if not
 nest-atlas guidelines        Write how the app is wired into AGENTS.md / CLAUDE.md (--check, --print, --file)
+nest-atlas notes [--check]   List the team notes and flag the ones whose target no longer exists
 ```
 
 `--cwd <dir>` points at another project. `--entry <file>#<ExportName>` names the root module when it is not `src/app.module.ts#AppModule`.

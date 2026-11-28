@@ -10,6 +10,7 @@ import {
   renderShape,
   routeEnhancers,
   showDecorator,
+  noteLines,
 } from "./shared";
 
 const MAX_MATCHES = 5;
@@ -89,7 +90,7 @@ export const describeRoute = defineTool({
     path: z.string().min(1).describe('Route path or a fragment of it, e.g. "/users/:id" or "users".'),
     method: z.string().optional().describe('HTTP method, to tell apart routes sharing a path, e.g. "POST".'),
   },
-  run(map, { path, method }) {
+  run(map, { path, method }, context) {
     const wanted = path.toLowerCase().replace(/\/$/, "") || "/";
     const wantedMethod = method?.toUpperCase();
     const byMethod = map.routes.filter((route) => !wantedMethod || route.method === wantedMethod);
@@ -108,7 +109,7 @@ export const describeRoute = defineTool({
     const lines: string[] = [];
     for (const [index, route] of matches.entries()) {
       if (index > 0) lines.push("", "-----", "");
-      lines.push(...describe(map, route));
+      lines.push(...describe(map, route), ...noteLines(context, ["route:" + route.id, "provider:" + route.controller]));
     }
     lines.push("", ...bootstrapLines(map), ...engineNote(map));
     return lines.join("\n");

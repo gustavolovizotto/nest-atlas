@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { renderFailure } from "../cli/render";
 import { buildAppMap } from "../map/build-map";
+import { loadNotes } from "../notes/store";
 import { ProjectDetectionError } from "../project/detect";
 import { TOOLS, type Tool } from "../tools";
 import { toolVersion } from "../util/version";
@@ -19,7 +20,10 @@ const INSTRUCTIONS =
   "does not exist. Before adding a constructor dependency, call how_to_use to learn whether the module " +
   "can inject it and what to change if not. Before changing a module or an endpoint, call " +
   "describe_module or describe_route. Before changing a provider others rely on, call who_injects. " +
-  "All tools are read-only and always reflect the current source.";
+  "Answers always reflect the current source. When you learn something about a module, route, provider " +
+  "or entity that the code does not show (a decision, a trap, a constraint), record it with add_note: it " +
+  "comes back in later answers about that thing, for everyone on the team. Every tool is read-only " +
+  "except add_note, which writes one file in .atlas/notes/.";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
@@ -36,7 +40,8 @@ async function answer(tool: Tool, args: unknown, options: ServerOptions): Promis
   try {
     const result = await buildAppMap({ cwd: options.cwd, entry: options.entry });
     if (!result.ok) return text(renderFailure(result.failure), true);
-    return text(tool.run(result.map, args));
+    const root = result.project.root;
+    return text(tool.run(result.map, args, { root, notes: loadNotes(root) }));
   } catch (error) {
     if (error instanceof ProjectDetectionError) return text(`${error.message}\n${error.hint}`, true);
     return text(`nest-atlas failed: ${error instanceof Error ? error.message : String(error)}`, true);
@@ -55,7 +60,7 @@ export function createServer(options: ServerOptions): McpServer {
         title: tool.title,
         description: tool.description,
         inputSchema: tool.input,
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: !tool.writes, destructiveHint: false, openWorldHint: false },
       },
       (args: unknown) => answer(tool, args, options),
     );

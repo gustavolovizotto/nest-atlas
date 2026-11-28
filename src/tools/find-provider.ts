@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AppMap, AppProvider } from "../model/app-map";
-import { defineTool, dependentsOf, importersOf, list, moduleIndex, plural, where } from "./shared";
+import { defineTool, dependentsOf, importersOf, list, moduleIndex, noteLines, plural, where } from "./shared";
 
 const MAX_DEPENDENTS = 10;
 
@@ -72,7 +72,7 @@ export const findProvider = defineTool({
     query: z.string().min(1).describe('Name or part of it, e.g. "UsersService" or "mail".'),
     limit: z.number().int().min(1).max(25).default(5).describe("Maximum providers to return."),
   },
-  run(map, { query, limit }) {
+  run(map, { query, limit }, context) {
     const wanted = query.trim().toLowerCase();
     // A class used through @UseGuards and also listed in `providers` appears twice in Nest's graph;
     // keep the declared one.
@@ -95,7 +95,9 @@ export const findProvider = defineTool({
         ? `${plural(ranked.length, "match", "matches")} for "${query}":`
         : `${ranked.length} matches for "${query}", showing the ${shown.length} closest:`,
     ];
-    for (const { provider } of shown) lines.push("", ...describe(map, provider));
+    for (const { provider } of shown) {
+      lines.push("", ...describe(map, provider), ...noteLines(context, ["provider:" + provider.name]));
+    }
     return lines.join("\n");
   },
 });

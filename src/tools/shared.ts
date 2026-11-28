@@ -1,16 +1,28 @@
 import { z } from "zod";
 import type { AppMap, AppModule, AppProvider, AppRoute, Decorator, Shape } from "../model/app-map";
+import { notesFor, type Note } from "../notes/store";
 
 /**
  * A tool answers one question about the app, reading only the AppMap.
  * `run` returns plain text: it is what the agent reads, so every line has to earn its tokens.
  */
+/** What a tool knows besides the map: where the project is and the team's notes about it. */
+export interface ToolContext {
+  /** Absolute project root; empty when a tool is run on a map alone. */
+  root: string;
+  notes: Note[];
+}
+
+const NO_CONTEXT: ToolContext = { root: "", notes: [] };
+
 export interface Tool {
   name: string;
   title: string;
   description: string;
   input: z.ZodRawShape;
-  run(map: AppMap, args: unknown): string;
+  /** True for the few tools that write to the project. Everything else is read-only. */
+  writes: boolean;
+  run(map: AppMap, args: unknown, context?: ToolContext): string;
 }
 
 export function defineTool<Shape extends z.ZodRawShape>(tool: {
@@ -18,10 +30,44 @@ export function defineTool<Shape extends z.ZodRawShape>(tool: {
   title: string;
   description: string;
   input: Shape;
-  run(map: AppMap, args: z.infer<z.ZodObject<Shape>>): string;
+  writes?: boolean;
+  run(map: AppMap, args: z.infer<z.ZodObject<Shape>>, context: ToolContext): string;
 }): Tool {
   const schema = z.object(tool.input);
-  return { ...tool, run: (map, args) => tool.run(map, schema.parse(args ?? {})) };
+  return {
+    ...tool,
+    writes: tool.writes ?? false,
+    run: (map, args, context) => tool.run(map, schema.parse(args ?? {}), context ?? NO_CONTEXT),
+  };
+}
+
+const MAX_NOTE_CHARS = 600;
+
+/**
+ * The team's notes anchored to the given things, as a section to append to an answer.
+ * Empty when there are none, so answers about undocumented parts stay as short as before.
+ */
+export function noteLines(context: ToolContext, anchors: string[]): string[] {
+  const notes = notesFor(context.notes, anchors);
+  if (notes.length === 0) return [];
+  const lines = ["", `Team notes (${notes.length}), written by people and agents who worked on this:`];
+  for (const note of notes) {
+    const body =
+      note.body.length > MAX_NOTE_CHARS
+        ? `${note.body.slice(0, MAX_NOTE_CHARS).trimEnd()}… (full text in ${note.file})`
+        : note.body;
+    lines.push(`- ${note.title}${note.created ? ` [${note.created}]` : ""}`);
+    for (const line of body.split("\n")) lines.push(`    ${line}`);
+  }
+  return lines;
+}
+
+/** One line pointing at notes on things inside a module, so the agent knows to ask for them. */
+export function nestedNoteHint(context: ToolContext, anchors: string[]): string[] {
+  const notes = notesFor(context.notes, anchors);
+  if (notes.length === 0) return [];
+  const where = [...new Set(notes.map((note) => note.anchor))].slice(0, 6).join(", ");
+  return ["", `There are also ${plural(notes.length, "note")} on things inside it (${where}): ask about those to read them.`];
 }
 
 /** Where a module or provider lives, in the shortest useful form. */

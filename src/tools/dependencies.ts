@@ -8,6 +8,7 @@ import {
   isDeclaredProvider,
   matchModules,
   moduleIndex,
+  noteLines,
   suggest,
   where,
 } from "./shared";
@@ -68,7 +69,7 @@ export const whoInjects = defineTool({
     name: z.string().min(1).describe('Exact provider name or token, e.g. "UsersService".'),
     depth: z.number().int().min(1).max(5).default(2).describe("How many levels to follow in each direction."),
   },
-  run(map, { name, depth }) {
+  run(map, { name, depth }, context) {
     const matches = findExact(map, name);
     const provider = matches[0];
     if (!provider) return notFound(map, name);
@@ -98,7 +99,7 @@ export const whoInjects = defineTool({
     if (matches.length > 1) {
       lines.push("", `Note: ${matches.length} providers share this name; this is the one in ${provider.moduleName}.`);
     }
-    return [...lines, ...engineNote(map)].join("\n");
+    return [...lines, ...noteLines(context, ["provider:" + provider.name]), ...engineNote(map)].join("\n");
   },
 });
 

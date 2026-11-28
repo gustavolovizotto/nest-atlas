@@ -316,7 +316,8 @@ export function generateGuidelines(input: GuidelineInput): string {
       "",
       "The `nest-atlas` MCP tools answer from the running module graph. Use `find_provider` before creating a service, " +
         "`how_to_use` before adding a constructor dependency, `describe_module` or `describe_route` before changing one, " +
-        "and `diagnose` after structural changes.",
+        "and `diagnose` after structural changes. When you learn something about a module, route or provider that " +
+        "the code does not show, record it with `add_note`: it comes back in later answers about it.",
     ],
   ];
   return sections

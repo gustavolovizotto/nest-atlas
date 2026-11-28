@@ -5,6 +5,7 @@ import { serveStdio } from "../mcp/server";
 import { ProjectDetectionError } from "../project/detect";
 import { toolVersion } from "../util/version";
 import { runGuidelines } from "../guidelines/apply";
+import { checkNotes, loadNotes } from "../notes/store";
 import { runDoctor } from "./doctor";
 import { initProject } from "./init";
 import { renderFailure, renderSummary } from "./render";
@@ -18,6 +19,7 @@ Usage:
   nest-atlas map [options]     Print a map of the app in the current directory
   nest-atlas doctor            Check that this project can be mapped, and what to fix if not
   nest-atlas guidelines        Write how this app is wired into AGENTS.md / CLAUDE.md, for AI agents
+  nest-atlas notes [--check]   List the team notes in .atlas/notes/ and flag orphaned ones
 
 Options:
   --cwd <dir>        Project directory (default: current directory)
@@ -28,6 +30,7 @@ Options:
   --timeout <ms>     map: give up loading the app after this long (default: 60000)
   --print            init, guidelines: show what would be written without writing it
   --check            guidelines: exit 1 if the block in the files is missing or out of date
+                     notes: exit 1 if a note points at something that no longer exists
   --file <name>      guidelines: file to write to; repeat for several
                      (default: AGENTS.md and CLAUDE.md if present, else AGENTS.md)
   -h, --help         Show this help
@@ -86,6 +89,33 @@ async function main(argv: string[]): Promise<number> {
       console.log("\nRestart your AI agent in this project so it picks up the new server.");
     }
     return 0;
+  }
+
+  if (command === "notes") {
+    const result = await buildAppMap({ cwd, entry: values.entry });
+    if (!result.ok) {
+      console.error(renderFailure(result.failure));
+      return 1;
+    }
+    const checked = checkNotes(result.map, loadNotes(result.project.root));
+    const orphans = checked.filter(({ orphan }) => orphan !== null);
+    if (checked.length === 0) {
+      console.log("No team notes in .atlas/notes/. Agents add them with the add_note tool.");
+      return 0;
+    }
+    for (const { note, orphan } of checked) {
+      console.log(`${orphan ? "[ORPHAN]" : "[  ok  ]"} ${note.anchor}: ${note.title} (${note.file})`);
+      if (orphan) {
+        const closest = orphan.suggestions.length ? ` Closest now: ${orphan.suggestions.join(", ")}.` : "";
+        console.log(`         ${orphan.reason}${closest}`);
+      }
+    }
+    console.log(
+      orphans.length > 0
+        ? `\n${orphans.length} of ${checked.length} notes point at something that no longer exists. Change their \`anchor:\` line or delete them.`
+        : `\n${checked.length} ${checked.length === 1 ? "note" : "notes"}, all anchored to something that exists.`,
+    );
+    return values.check && orphans.length > 0 ? 1 : 0;
   }
 
   if (command === "guidelines") {

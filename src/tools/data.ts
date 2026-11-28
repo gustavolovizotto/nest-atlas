@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Entity } from "../model/app-map";
-import { at, defineTool, plural, showDecorator, suggest } from "./shared";
+import { at, defineTool, noteLines, plural, showDecorator, suggest } from "./shared";
 
 const NO_SOURCE = "The source could not be read, so this is unknown.";
 
@@ -42,7 +42,7 @@ export const describeEntity = defineTool({
   input: {
     name: z.string().min(1).describe('Entity class name, e.g. "User".'),
   },
-  run(map, { name }) {
+  run(map, { name }, context) {
     if (!map.engine.static) return NO_SOURCE;
     const wanted = name.trim().toLowerCase();
     const entity =
@@ -69,6 +69,7 @@ export const describeEntity = defineTool({
       }
     }
     if (entity.columns.length === 0) lines.push("", "No decorated columns found.");
+    lines.push(...noteLines(context, ["entity:" + entity.name]));
     return lines.join("\n");
   },
 });

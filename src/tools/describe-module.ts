@@ -14,6 +14,9 @@ import {
   routesOf,
   suggest,
   where,
+  nestedNoteHint,
+  noteLines,
+  type ToolContext,
 } from "./shared";
 
 const MAX_EXPORTS_PER_IMPORT = 12;
@@ -29,7 +32,7 @@ function providerLine(provider: AppProvider): string {
   return `- ${provider.name}${location}: ${tags.join(", ")}`;
 }
 
-function describe(map: AppMap, mod: AppModule): string {
+function describe(map: AppMap, mod: AppModule, context: ToolContext): string {
   const flags = [mod.global ? "global" : null, mod.dynamic ? "dynamic" : null].filter(Boolean);
   const lines = [`${mod.name} (${where(mod)})${flags.length ? ` [${flags.join(", ")}]` : ""}`];
 
@@ -80,6 +83,12 @@ function describe(map: AppMap, mod: AppModule): string {
   if (globals.length > 0) {
     lines.push(`- from global modules, no import needed: ${list([...new Set(globals.map((g) => g.name))])}`);
   }
+  const inside = [
+    ...providers.map((provider) => "provider:" + provider.name),
+    ...controllers.map((controller) => "provider:" + controller.name),
+    ...controllers.flatMap((controller) => routesOf(map, controller).map((route) => "route:" + route.id)),
+  ];
+  lines.push(...noteLines(context, ["module:" + mod.name]), ...nestedNoteHint(context, inside));
   return lines.join("\n");
 }
 
@@ -93,7 +102,7 @@ export const describeModule = defineTool({
   input: {
     name: z.string().min(1).describe('Module name, e.g. "UsersModule" ("users" also works).'),
   },
-  run(map, { name }) {
+  run(map, { name }, context) {
     const matches = matchModules(map, name);
     if (matches.length === 0) {
       const names = map.modules.filter((mod) => mod.origin !== "core").map((mod) => mod.name);
@@ -103,12 +112,12 @@ export const describeModule = defineTool({
         (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use list_modules to see what exists.")
       );
     }
-    if (matches.length === 1 && matches[0]) return describe(map, matches[0]);
+    if (matches.length === 1 && matches[0]) return describe(map, matches[0], context);
 
     // Several instances share a name: typical of forFeature()/register() dynamic modules.
     const lines = [`${matches.length} modules are named ${matches[0]?.name}; each is a separate instance:`];
     for (const [index, mod] of matches.entries()) {
-      lines.push("", `--- instance ${index + 1} ---`, describe(map, mod));
+      lines.push("", `--- instance ${index + 1} ---`, describe(map, mod, context));
     }
     return lines.join("\n");
   },

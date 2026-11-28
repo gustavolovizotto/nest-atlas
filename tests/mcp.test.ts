@@ -25,6 +25,7 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
 }
 
 const TOOL_NAMES = [
+  "add_note",
   "app_overview",
   "config_keys",
   "describe_entity",
@@ -36,6 +37,7 @@ const TOOL_NAMES = [
   "list_entities",
   "list_handlers",
   "list_modules",
+  "list_notes",
   "list_routes",
   "who_injects",
 ];
@@ -52,11 +54,11 @@ describe("MCP server on the basic app", () => {
     expect(client.getInstructions()).toContain("app_overview first");
   });
 
-  it("offers thirteen tools, all marked read-only, each with a description", async () => {
+  it("offers fifteen tools, each with a description, read-only except add_note", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual(TOOL_NAMES);
     for (const tool of tools) {
-      expect(tool.annotations?.readOnlyHint).toBe(true);
+      expect(tool.annotations?.readOnlyHint).toBe(tool.name !== "add_note");
       expect(tool.description?.length).toBeGreaterThan(60);
     }
   });

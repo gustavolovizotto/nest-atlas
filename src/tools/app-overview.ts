@@ -8,6 +8,7 @@ import {
   bootstrapLines,
   engineNote,
   list,
+  noteLines,
   plural,
   where,
 } from "./shared";
@@ -20,7 +21,7 @@ export const appOverview = defineTool({
     "platform, the app's own modules and how they import each other, global modules, and " +
     "app-wide guards/pipes/interceptors/filters. Use it before reading files to learn the app's shape.",
   input: {},
-  run(map) {
+  run(map, _args, context) {
     const appModules = map.modules.filter((mod) => mod.origin === "app");
     const appProviders = map.providers.filter((p) => p.origin === "app" && isDeclaredProvider(p));
     const controllers = map.providers.filter((p) => p.kind === "controller");
@@ -71,6 +72,10 @@ export const appOverview = defineTool({
     lines.push("", ...bootstrapLines(map));
     const note = engineNote(map);
     if (note.length > 0) lines.push("", ...note);
+    lines.push(...noteLines(context, ["app"]));
+    if (context.notes.length > 0) {
+      lines.push("", "The team keeps " + plural(context.notes.length, "note") + " about this app (list_notes); they also come with the answers about what they describe.");
+    }
     return lines.join("\n");
   },
 });
