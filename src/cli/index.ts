@@ -1,23 +1,28 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { buildAppMap } from "../map/build-map";
+import { serveStdio } from "../mcp/server";
 import { ProjectDetectionError } from "../project/detect";
 import { toolVersion } from "../util/version";
+import { initProject } from "./init";
 import { renderFailure, renderSummary } from "./render";
 
 const HELP = `nest-atlas ${toolVersion()}
 Lets AI coding agents ask your NestJS app what it is made of, instead of guessing.
 
 Usage:
-  nest-atlas map [options]     Map the app in the current directory
+  nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
+  nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
+  nest-atlas map [options]     Print a map of the app in the current directory
 
 Options:
-  --json             Print the full map as JSON instead of a summary
-  --no-cache         Ignore the stored map and load the app again
+  --cwd <dir>        Project directory (default: current directory)
   --entry <file>     File that exports the root module, optionally with #ExportName
                      (default: <sourceRoot>/app.module.ts#AppModule)
-  --cwd <dir>        Project directory (default: current directory)
-  --timeout <ms>     Give up loading the app after this long (default: 60000)
+  --json             map: print the full map as JSON instead of a summary
+  --no-cache         map: ignore the stored map and load the app again
+  --timeout <ms>     map: give up loading the app after this long (default: 60000)
+  --print            init: show the configuration without writing it
   -h, --help         Show this help
   -v, --version      Show the version
 
@@ -31,6 +36,7 @@ async function main(argv: string[]): Promise<number> {
     options: {
       json: { type: "boolean", default: false },
       "no-cache": { type: "boolean", default: false },
+      print: { type: "boolean", default: false },
       entry: { type: "string" },
       cwd: { type: "string" },
       timeout: { type: "string" },
@@ -48,6 +54,31 @@ async function main(argv: string[]): Promise<number> {
     console.log(HELP);
     return values.help ? 0 : 1;
   }
+  const cwd = values.cwd ?? process.cwd();
+
+  if (command === "mcp") {
+    // The process now lives for as long as the client keeps stdin open.
+    await serveStdio({ cwd, entry: values.entry });
+    return 0;
+  }
+
+  if (command === "init") {
+    const result = initProject({ cwd, print: values.print });
+    const snippet = JSON.stringify({ mcpServers: { "nest-atlas": result.entry } }, null, 2);
+    const messages: Record<typeof result.status, string> = {
+      created: `Created ${result.file} with the nest-atlas server.`,
+      updated: `Added the nest-atlas server to ${result.file}.`,
+      unchanged: `${result.file} already has the nest-atlas server.`,
+      printed: `Would write to ${result.file}:\n${snippet}`,
+    };
+    console.log(messages[result.status]);
+    if (result.warning) console.log(`\nNote: ${result.warning}`);
+    if (result.status !== "printed") {
+      console.log("\nRestart your AI agent in this project so it picks up the new server.");
+    }
+    return 0;
+  }
+
   if (command !== "map") {
     console.error(`Unknown command "${command}".\n\n${HELP}`);
     return 1;
@@ -60,7 +91,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const result = await buildAppMap({
-    cwd: values.cwd ?? process.cwd(),
+    cwd,
     entry: values.entry,
     useCache: !values["no-cache"],
     timeoutMs,
@@ -81,7 +112,7 @@ main(process.argv.slice(2)).then(
     if (error instanceof ProjectDetectionError) {
       console.error(`${error.message}\n${error.hint}`);
     } else {
-      console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
+      console.error(error instanceof Error ? error.message : String(error));
     }
     process.exitCode = 1;
   },

@@ -22,6 +22,7 @@
     "fixtures:install": "npm install --prefix fixtures --no-audit --no-fund"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.0.0"
   },
   "devDependencies": {
