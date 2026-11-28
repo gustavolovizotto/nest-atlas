@@ -143,7 +143,10 @@ async function main(argv: string[]): Promise<number> {
     };
     for (const outcome of result.outcomes) console.log(`${outcome.file}: ${messages[outcome.status]}`);
     const failed = result.outcomes.some((outcome) => outcome.status === "stale" || outcome.status === "missing");
-    if (failed) console.log("", "Run `npx nest-atlas guidelines` and commit the result.");
+    if (failed) {
+      console.log();
+      console.log("Run `npx nest-atlas guidelines` and commit the result.");
+    }
     return failed ? 1 : 0;
   }
 
