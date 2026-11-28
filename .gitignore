@@ -4,3 +4,5 @@ coverage/
 *.tsbuildinfo
 .nest-atlas/
 fixtures/**/dist/
+fixtures-matrix/*/src/
+fixtures/.tmp-*/

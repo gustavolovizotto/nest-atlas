@@ -30,6 +30,7 @@ const TOOL_NAMES = [
   "describe_entity",
   "describe_module",
   "describe_route",
+  "diagnose",
   "find_provider",
   "how_to_use",
   "list_entities",
@@ -51,7 +52,7 @@ describe("MCP server on the basic app", () => {
     expect(client.getInstructions()).toContain("app_overview first");
   });
 
-  it("offers twelve tools, all marked read-only, each with a description", async () => {
+  it("offers thirteen tools, all marked read-only, each with a description", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual(TOOL_NAMES);
     for (const tool of tools) {

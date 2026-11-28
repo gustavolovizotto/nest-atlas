@@ -1,6 +1,7 @@
 import { appOverview } from "./app-overview";
 import { configKeys, describeEntity, listEntities, listHandlers } from "./data";
 import { howToUse, whoInjects } from "./dependencies";
+import { diagnose } from "./diagnose";
 import { describeModule } from "./describe-module";
 import { describeRoute } from "./describe-route";
 import { findProvider } from "./find-provider";
@@ -23,4 +24,5 @@ export const TOOLS: Tool[] = [
   describeEntity,
   listHandlers,
   configKeys,
+  diagnose,
 ];

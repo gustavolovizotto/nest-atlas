@@ -1,0 +1,2 @@
+# One line ending everywhere, so a checkout on Windows matches Linux and CI.
+* text=auto eol=lf

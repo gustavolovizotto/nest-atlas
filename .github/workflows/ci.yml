@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            fixtures/package-lock.json
+            fixtures-matrix/*/package-lock.json
+      - run: npm ci
+      # Fixture apps: NestJS 11, plus one app each for NestJS 10, NestJS 12 and Fastify.
+      - run: npm run fixtures:install
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npx vitest run

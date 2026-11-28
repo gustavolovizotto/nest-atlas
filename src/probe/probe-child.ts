@@ -113,7 +113,7 @@ async function run(request: ProbeRequest): Promise<ProbeResult> {
   const projectRequire = createRequire(path.join(request.root, "package.json"));
 
   let core: {
-    NestFactory: { create(module: unknown, options: object): Promise<NestAppLike> };
+    NestFactory: { create(module: unknown, ...rest: object[]): Promise<NestAppLike> };
     ModulesContainer: AnyClass;
   };
   let SerializedGraph: AnyClass;
@@ -148,12 +148,11 @@ async function run(request: ProbeRequest): Promise<ProbeResult> {
   let app: NestAppLike;
   let initError: string | null = null;
   try {
-    app = await core.NestFactory.create(rootModule, {
-      snapshot: true,
-      preview: true,
-      logger: false,
-      abortOnError: false,
-    });
+    const options = { snapshot: true, preview: true, logger: false, abortOnError: false };
+    const adapter = httpAdapter(projectRequire);
+    app = adapter
+      ? await core.NestFactory.create(rootModule, adapter, options)
+      : await core.NestFactory.create(rootModule, options);
     try {
       await app.init();
     } catch (error) {
@@ -213,6 +212,27 @@ async function run(request: ProbeRequest): Promise<ProbeResult> {
     };
   } catch (error) {
     return { ok: false, stage: "read-graph", ...describeError(error) };
+  }
+}
+
+/**
+ * NestFactory.create() defaults to Express and fails when only Fastify is installed.
+ * Returns a Fastify adapter in that case, and nothing when Express is there to be the default.
+ */
+function httpAdapter(projectRequire: NodeJS.Require): object | null {
+  try {
+    projectRequire.resolve("@nestjs/platform-express");
+    return null;
+  } catch {
+    // not installed: try Fastify
+  }
+  try {
+    const { FastifyAdapter } = projectRequire("@nestjs/platform-fastify") as {
+      FastifyAdapter: new () => object;
+    };
+    return new FastifyAdapter();
+  } catch {
+    return null;
   }
 }
 

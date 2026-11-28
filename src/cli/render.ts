@@ -1,7 +1,7 @@
 import type { AppMap, AppModule } from "../model/app-map";
 import type { ProbeFailure } from "../probe/probe-child";
 
-const STAGE_HINTS: Record<ProbeFailure["stage"], string> = {
+export const STAGE_HINTS: Record<ProbeFailure["stage"], string> = {
   "load-nest": "Could not load NestJS from the project. Are its dependencies installed?",
   "load-entry":
     "The app failed while its files were being imported. Code that runs at import time (env validation, top-level connections) usually needs the same environment the app runs with: check your .env.",

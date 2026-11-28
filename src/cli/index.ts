@@ -4,6 +4,7 @@ import { buildAppMap } from "../map/build-map";
 import { serveStdio } from "../mcp/server";
 import { ProjectDetectionError } from "../project/detect";
 import { toolVersion } from "../util/version";
+import { runDoctor } from "./doctor";
 import { initProject } from "./init";
 import { renderFailure, renderSummary } from "./render";
 
@@ -14,6 +15,7 @@ Usage:
   nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
   nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
   nest-atlas map [options]     Print a map of the app in the current directory
+  nest-atlas doctor            Check that this project can be mapped, and what to fix if not
 
 Options:
   --cwd <dir>        Project directory (default: current directory)
@@ -77,6 +79,12 @@ async function main(argv: string[]): Promise<number> {
       console.log("\nRestart your AI agent in this project so it picks up the new server.");
     }
     return 0;
+  }
+
+  if (command === "doctor") {
+    const result = await runDoctor({ cwd, entry: values.entry });
+    console.log(result.text);
+    return result.exitCode;
   }
 
   if (command !== "map") {

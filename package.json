@@ -19,7 +19,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && vitest run",
-    "fixtures:install": "npm install --prefix fixtures --no-audit --no-fund"
+    "fixtures:install": "node scripts/install-fixtures.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
