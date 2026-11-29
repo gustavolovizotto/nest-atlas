@@ -43,7 +43,39 @@ const MAX_PARALLEL = 4;
  * Turns Nest's "can't resolve dependencies" into where the missing thing actually lives.
  * Nest names the consumer and the missing token; the source says which module provides it.
  */
+/** A circular chain of module imports through `start`, read from the decorators. */
+function importCycleThrough(start: string, facts: StaticFacts): string[] | null {
+  const importsOf = new Map(facts.modules.map((mod) => [mod.name, mod.imports]));
+  const walk = (current: string, path: string[]): string[] | null => {
+    for (const next of importsOf.get(current) ?? []) {
+      if (next === start) return [...path, start];
+      if (path.includes(next) || path.length > 8) continue;
+      const found = walk(next, [...path, next]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(start, [start]);
+}
+
 export function explainFailure(message: string, facts: StaticFacts | null, label: string): string | null {
+  // Two files that import each other leave one of the module classes undefined at the moment
+  // the other's @Module() is evaluated. Nest reports the symptom; the source shows the cycle.
+  const undefinedImport = /cannot create the (\S+) instance/.exec(message);
+  if (undefinedImport?.[1] && facts) {
+    const cycle = importCycleThrough(undefinedImport[1], facts);
+    const declared = facts.modules.find((mod) => mod.name === undefinedImport[1]);
+    if (cycle) {
+      return (
+        `Circular import between modules: ${cycle.join(" -> ")}` +
+        (declared ? ` (${declared.file}:${declared.line})` : "") +
+        ". One of them is still undefined when the other is defined. Remove one direction: move what both need " +
+        "into a third module or use an event. forwardRef(() => X) on both sides only hides it."
+      );
+    }
+    return "One entry of this module's imports array is undefined when the module is defined. The usual cause is two files importing each other, possibly through a barrel (index.ts).";
+  }
+
   const missing = /argument (\S+) at index \[\d+\] is available in the (\S+) (?:module|context)/.exec(message);
   if (!missing || !facts) return null;
   const [, token, consumerModule] = missing;

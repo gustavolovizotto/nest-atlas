@@ -154,8 +154,10 @@ export function runRules(
       });
     };
     if (rule.run) {
-      // Wiring rules need the graph Nest built; a source-only map would report guesses.
-      for (const { label, map } of maps.filter((entry) => entry.loaded)) {
+      // An app that cannot start is checked against its source: that is when the developer most
+      // needs the rules, and what the decorators say is enough for them. Dynamic modules are
+      // not visible there, which the check says next to the app's failure.
+      for (const { label, map } of maps) {
         for (const finding of rule.run({ map, config, layers, options })) record(finding, label);
       }
     }

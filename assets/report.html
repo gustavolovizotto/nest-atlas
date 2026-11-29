@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture report</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f4f3f0; --surface: #fcfcfb; --raised: #ffffff; --line: #dfded9;
+    --text: #0b0b0b; --text-2: #52514e; --text-3: #7c7b76;
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --neutral: #8f8e88;
+    --good: #0a7d0a; --warning: #9a6a00; --critical: #c22f2f;
+    --good-bg: #e3f4e3; --warning-bg: #fbf0d3; --critical-bg: #fbe5e5;
+    --edge: #7c7b76; --focus: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #121211; --surface: #1a1a19; --raised: #222221; --line: #383835;
+      --text: #f0efec; --text-2: #c3c2b7; --text-3: #94938c;
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --neutral: #7c7b76;
+      --good: #3fc23f; --warning: #fab219; --critical: #ef7575;
+      --good-bg: #16301a; --warning-bg: #37290a; --critical-bg: #3a1a1a;
+      --edge: #94938c; --focus: #6da7ec;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
+  button, select, input { font: inherit; color: inherit; }
+  header { padding: 20px 24px 0; max-width: 1240px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 650; }
+  h3 { font-size: 14px; margin: 0 0 4px; font-weight: 650; }
+  .sub { color: var(--text-2); margin-top: 2px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 48px; }
+  nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 16px; }
+  nav button { background: none; border: 0; padding: 8px 14px; cursor: pointer; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+  button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .grid { display: grid; gap: 12px; }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile .n { font-size: 28px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile .l { color: var(--text-2); font-size: 13px; }
+  .two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip.good { background: var(--good-bg); color: var(--good); }
+  .chip.warning { background: var(--warning-bg); color: var(--warning); }
+  .chip.critical { background: var(--critical-bg); color: var(--critical); }
+  .chip.plain { background: var(--page); color: var(--text-2); border: 1px solid var(--line); font-weight: 500; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text-2); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+  th button { background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; color: var(--text-2); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr.click { cursor: pointer; }
+  tbody tr.click:hover { background: var(--raised); }
+  .bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 10px; align-items: center; }
+  .bar { height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bars .v { font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  select, input[type="search"] { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  .btn { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .btn:hover { border-color: var(--text-3); }
+  .violation { border-top: 1px solid var(--line); padding: 12px 0; }
+  .violation:first-child { border-top: 0; padding-top: 0; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 12.5px; }
+  .graph-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .graph-wrap { grid-template-columns: 1fr; } }
+  svg { display: block; width: 100%; }
+  .edge { stroke: var(--edge); stroke-width: 1; opacity: .22; fill: none; }
+  .edge.bad { stroke: var(--critical); opacity: .9; stroke-width: 1.5; }
+  .edge.bad.layer { stroke-dasharray: 4 3; }
+  .dim .edge { opacity: .05; }
+  .dim .edge.out { opacity: 1; stroke: var(--text); stroke-width: 1.5; }
+  .dim .edge.in { opacity: 1; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .node { cursor: pointer; stroke: var(--surface); stroke-width: 2; }
+  .node.flag { stroke: var(--critical); }
+  .node.sel { stroke: var(--text); stroke-width: 3; }
+  .dim .node:not(.near):not(.sel) { opacity: .25; }
+  .band { fill: var(--text-2); font-size: 12px; font-weight: 600; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-bottom: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--page); padding: 6px 9px; border-radius: 6px; font-size: 12.5px; max-width: 320px; z-index: 10; display: none; }
+  ul.plain { margin: 0; padding-left: 18px; }
+  .refs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row" style="justify-content: space-between">
+    <div>
+      <h1 id="title">Architecture report</h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="row">
+      <span id="status"></span>
+      <label class="row" id="target-label" hidden>App <select id="target"></select></label>
+    </div>
+  </div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<div id="tip" role="tooltip"></div>
+<script id="data" type="application/json">/*__NEST_ATLAS_DATA__*/null</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+
+/** Builds an element. Text always goes through textContent: names and messages are data, not markup. */
+function el(tag, attrs, ...children) {
+  const node = tag === "svg" || attrs?.svg ? document.createElementNS(NS, tag) : document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs ?? {})) {
+    if (key === "svg" || value === null || value === undefined || value === false) continue;
+    if (key === "class") node.setAttribute("class", value);
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many ?? one + "s"}`;
+const where = (v) => (v.file ? v.file + (v.line ? ":" + v.line : "") : "");
+
+const tip = $("tip");
+function showTip(event, text) {
+  tip.textContent = text;
+  tip.style.display = "block";
+  const x = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px";
+  tip.style.top = event.clientY + 16 + "px";
+}
+const hideTip = () => (tip.style.display = "none");
+
+const state = { tab: "overview", target: 0, selected: null, severity: "all", rule: "all", onlyNew: false, query: "", sort: "violations", desc: true };
+const target = () => DATA.targets[state.target];
+const LAYER_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+const layerColor = (layer) => {
+  const index = DATA.layers.indexOf(layer);
+  return index >= 0 && index < LAYER_COLORS.length ? LAYER_COLORS[index] : "var(--neutral)";
+};
+
+function severityChip(severity, isNew) {
+  const critical = severity === "error";
+  return el("span", { class: "chip " + (critical ? "critical" : "warning") }, critical ? "▲ error" : "● warning", isNew === false ? " · known" : "");
+}
+
+function fixTask(v) {
+  return [
+    `In this NestJS project, fix this architecture violation reported by nest-atlas.`,
+    ``,
+    `Rule: ${v.rule} (${v.severity})`,
+    `Problem: ${v.message}`,
+    where(v) ? `Where: ${where(v)}` : null,
+    `Why it matters: ${v.why}`,
+    v.fix ? `Suggested direction: ${v.fix}` : null,
+    ``,
+    `Make the smallest change that removes the violation without moving it elsewhere. Then run \`npx nest-atlas check\` and confirm that this violation is gone and no new one appeared.`,
+  ].filter((line) => line !== null).join("\n");
+}
+
+function copyButton(label, text) {
+  const button = el("button", { class: "btn small", type: "button", text: label });
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = el("textarea", { style: "position:fixed;opacity:0" });
+      area.value = text;
+      document.body.append(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = label), 1600);
+  });
+  return button;
+}
+
+function bars(rows, unit) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const box = el("div", { class: "bars" });
+  for (const row of rows) {
+    const bar = el("div", { class: "bar", style: `width:${(row.value / max) * 100}%` });
+    const track = el("div", {}, bar);
+    const label = `${row.label}: ${plural(row.value, unit)}${row.note ? " · " + row.note : ""}`;
+    track.addEventListener("mousemove", (event) => showTip(event, label));
+    track.addEventListener("mouseleave", hideTip);
+    box.append(el("div", { class: "mono", text: row.label }), track, el("div", { class: "v", text: String(row.value) }));
+  }
+  return box;
+}
+
+function tile(value, label, tone) {
+  return el("div", { class: "card tile" }, el("div", { class: "n", style: tone ? `color:var(--${tone})` : null, text: String(value) }), el("div", { class: "l", text: label }));
+}
+
+function refChips(refs) {
+  return el("div", { class: "refs" }, refs.map((ref) => el("span", { class: "chip plain mono", text: ref })));
+}
+
+function analysisSection() {
+  const a = DATA.analysis;
+  if (!a) {
+    return el("div", { class: "card" }, el("h2", { text: "Review" }),
+      el("div", { class: "muted", text: "This report holds the facts only. Run the atlas-review skill in your AI agent to add a written review: strengths, weaknesses and a plan, each tied to the facts below." }));
+  }
+  const impact = { high: "critical", medium: "warning", low: "plain" };
+  return el("div", { class: "grid" },
+    el("div", { class: "card" }, el("h2", { text: "Review" }), el("div", { text: a.summary }),
+      el("div", { class: "muted small", style: "margin-top:8px", text: "Written by an AI agent from the facts in this report. Each point lists what it rests on." })),
+    el("div", { class: "grid two" },
+      el("div", { class: "card" }, el("h2", { text: "Strengths" }),
+        a.strengths.length ? a.strengths.map((s) => el("div", { class: "violation" }, el("h3", { text: s.title }), el("div", { text: s.detail }), refChips(s.refs))) : el("div", { class: "muted", text: "None recorded." })),
+      el("div", { class: "card" }, el("h2", { text: "Weaknesses" }),
+        a.weaknesses.length ? a.weaknesses.map((w) => el("div", { class: "violation" },
+          el("div", { class: "row" }, el("h3", { text: w.title }), el("span", { class: "chip " + impact[w.impact], text: w.impact + " impact" })),
+          el("div", { text: w.detail }), refChips(w.refs))) : el("div", { class: "muted", text: "None recorded." }))),
+    a.plan.length ? el("div", { class: "card" }, el("h2", { text: "Suggested plan" }),
+      el("ol", { class: "plain" }, a.plan.map((p) => el("li", { style: "margin-bottom:10px" }, el("strong", { text: p.step }), el("div", { class: "muted", text: p.why }), refChips(p.refs))))) : null);
+}
+
+function overview() {
+  const t = target();
+  const fresh = DATA.violations.filter((v) => v.isNew);
+  const errors = fresh.filter((v) => v.severity === "error").length;
+  const warnings = fresh.length - errors;
+  const known = DATA.violations.length - fresh.length;
+  const starting = DATA.targets.filter((x) => x.ok).length;
+
+  const byRule = new Map();
+  for (const v of DATA.violations) {
+    const entry = byRule.get(v.rule) ?? { label: v.rule, value: 0, errors: 0 };
+    entry.value += 1;
+    if (v.severity === "error") entry.errors += 1;
+    byRule.set(v.rule, entry);
+  }
+  const ruleRows = [...byRule.values()].sort((a, b) => b.value - a.value).map((r) => ({ ...r, note: r.errors ? plural(r.errors, "error") : "warnings only" }));
+  const depended = [...t.modules].filter((m) => m.fanIn > 0).sort((a, b) => b.fanIn - a.fanIn || a.name.localeCompare(b.name)).slice(0, 10).map((m) => ({ label: m.name, value: m.fanIn, note: m.layer ?? "no layer" }));
+
+  return el("div", { class: "grid" },
+    el("div", { class: "grid tiles" },
+      tile(`${starting}/${DATA.targets.length}`, DATA.targets.length === 1 ? "app starts" : "apps and profiles start", starting === DATA.targets.length ? null : "critical"),
+      tile(t.counts.modules, "modules"), tile(t.counts.routes, "routes"),
+      tile(errors, "new errors", errors ? "critical" : null), tile(warnings, "new warnings", warnings ? "warning" : null), tile(known, "known (baseline)")),
+    analysisSection(),
+    el("div", { class: "card" }, el("h2", { text: "Apps and profiles" }),
+      el("table", {}, el("thead", {}, el("tr", {}, ["App", "Starts", "Modules", "Routes", "Time"].map((h, i) => el("th", { class: i > 1 ? "num" : null, text: h })))),
+        el("tbody", {}, DATA.targets.map((x) => el("tr", {},
+          el("td", {}, el("strong", { text: x.label }), x.failure ? el("div", { class: "small", style: "color:var(--critical);margin-top:4px", text: x.failure.message.split("\n")[0] }) : null,
+            x.failure?.explanation ? el("div", { class: "small muted", text: x.failure.explanation }) : null),
+          el("td", {}, el("span", { class: "chip " + (x.ok ? "good" : "critical"), text: x.ok ? "✓ yes" : "✕ no" })),
+          el("td", { class: "num", text: x.ok ? String(x.counts.modules) : "–" }), el("td", { class: "num", text: x.ok ? String(x.counts.routes) : "–" }),
+          el("td", { class: "num", text: (x.elapsedMs / 1000).toFixed(1) + " s" })))))),
+    el("div", { class: "grid two" },
+      el("div", { class: "card" }, el("h2", { text: "Violations by rule" }),
+        ruleRows.length ? bars(ruleRows, "violation") : el("div", { class: "muted", text: "No rule is broken." }),
+        DATA.clean.length ? el("div", { class: "muted small", style: "margin-top:10px", text: "Checked and clean: " + DATA.clean.join(", ") + "." }) : null),
+      el("div", { class: "card" }, el("h2", { text: "Most depended-on modules" }), el("div", { class: "muted small", style: "margin-bottom:8px", text: `How many modules of ${t.label} import each one. A change here reaches all of them.` }),
+        depended.length ? bars(depended, "importer") : el("div", { class: "muted", text: "No module imports another." }))),
+    el("div", { class: "card" }, el("h2", { text: "Route protection in " + t.label }),
+      el("div", { class: "row" },
+        el("span", { class: "chip good", text: `✓ ${t.routes.guarded} guarded` }), el("span", { class: "chip plain", text: `${t.routes.markedPublic} marked public` }),
+        el("span", { class: "chip " + (t.routes.open ? "warning" : "plain"), text: `${t.routes.open ? "● " : ""}${t.routes.open} with no guard and no public marker` })),
+      el("div", { class: "muted small", style: "margin-top:8px", text: t.routes.appWideGuard ? "A guard is registered app-wide, so every route not marked public goes through it." : "No guard is registered app-wide: a route is guarded only if its controller or handler declares one." })));
+}
+
+function violationList() {
+  const rules = [...new Set(DATA.violations.map((v) => v.rule))].sort();
+  const q = state.query.toLowerCase();
+  const shown = DATA.violations.filter((v) =>
+    (state.severity === "all" || v.severity === state.severity) && (state.rule === "all" || v.rule === state.rule) &&
+    (!state.onlyNew || v.isNew) && (!q || (v.message + " " + (v.file ?? "") + " " + v.rule).toLowerCase().includes(q)));
+  const option = (value, label, current) => el("option", { value, selected: value === current, text: label });
+  const filters = el("div", { class: "filters" },
+    el("select", { "aria-label": "Severity", onchange: (e) => { state.severity = e.target.value; render(); } }, option("all", "All severities", state.severity), option("error", "Errors", state.severity), option("warn", "Warnings", state.severity)),
+    el("select", { "aria-label": "Rule", onchange: (e) => { state.rule = e.target.value; render(); } }, option("all", "All rules", state.rule), rules.map((r) => option(r, r, state.rule))),
+    el("label", { class: "row" }, el("input", { type: "checkbox", checked: state.onlyNew, onchange: (e) => { state.onlyNew = e.target.checked; render(); } }), "New only"),
+    el("input", { type: "search", placeholder: "Filter by text or file", value: state.query, "aria-label": "Filter", id: "q", oninput: (e) => { state.query = e.target.value; render(); $("q").focus(); $("q").setSelectionRange(state.query.length, state.query.length); } }),
+    el("span", { class: "muted", text: `${shown.length} of ${DATA.violations.length}` }));
+  const list = shown.slice(0, 200).map((v) => el("div", { class: "violation" },
+    el("div", { class: "row" }, severityChip(v.severity, v.isNew), el("span", { class: "mono", text: v.rule }),
+      v.targets.length < DATA.targets.length ? el("span", { class: "chip plain", text: v.targets.join(", ") }) : null),
+    el("div", { style: "margin:6px 0 2px;font-weight:600", text: v.message }),
+    where(v) ? el("div", { class: "mono muted", text: where(v) }) : null,
+    el("div", { class: "muted", style: "margin-top:6px", text: v.why }),
+    v.fix ? el("div", { style: "margin-top:4px" }, el("strong", { text: "Fix: " }), v.fix) : null,
+    el("div", { style: "margin-top:8px" }, copyButton("Copy fix task", fixTask(v)))));
+  return el("div", { class: "card" }, filters,
+    shown.length ? list : el("div", { class: "muted", text: DATA.violations.length ? "Nothing matches these filters." : "No rule is broken." }),
+    shown.length > 200 ? el("div", { class: "muted", style: "margin-top:10px", text: `Showing the first 200. Narrow the filters to see the rest.` }) : null,
+    DATA.resolved.length ? el("div", { class: "muted small", style: "margin-top:12px", text: `${plural(DATA.resolved.length, "baseline entry", "baseline entries")} already fixed: run nest-atlas check --update-baseline to shrink the baseline.` }) : null);
+}
+
+function detailPanel() {
+  const t = target();
+  const m = t.modules.find((x) => x.name === state.selected);
+  if (!m) return el("div", { class: "card" }, el("h2", { text: "Module" }), el("div", { class: "muted", text: "Select a module in the graph or in the table to see what it depends on and what depends on it." }));
+  const outgoing = t.edges.filter((e) => e.from === m.name).map((e) => e.to).sort();
+  const incoming = t.edges.filter((e) => e.to === m.name).map((e) => e.from).sort();
+  const link = (name) => el("li", {}, el("button", { class: "btn small mono", type: "button", text: name, onclick: () => { state.selected = name; render(); } }));
+  const here = DATA.violations.filter((v) => v.targets.includes(t.label) && (v.file === m.file || v.message.includes(m.name)));
+  const pair = (label, value) => el("div", {}, el("span", { class: "muted", text: label + " " }), el("strong", { text: String(value) }));
+  return el("div", { class: "card" }, el("h2", { class: "mono", text: m.name }),
+    m.file ? el("div", { class: "mono muted small", text: m.file + (m.line ? ":" + m.line : "") }) : null,
+    el("div", { class: "row", style: "margin:8px 0" }, el("span", { class: "chip plain" }, el("span", { class: "dot", style: `background:${layerColor(m.layer)}` }), m.layer ?? "no layer"), m.global ? el("span", { class: "chip plain", text: "global" }) : null),
+    el("div", { class: "grid", style: "grid-template-columns:1fr 1fr;gap:4px 12px" }, pair("Imported by", m.fanIn), pair("Imports", m.fanOut), pair("Providers", m.providers), pair("Exported", m.exported), pair("Routes", m.routes), pair("Instability", m.instability ?? "–")),
+    el("h3", { style: "margin-top:12px", text: `Imports (${outgoing.length})` }), outgoing.length ? el("ul", { class: "plain", style: "list-style:none;padding:0;display:flex;gap:6px;flex-wrap:wrap" }, outgoing.map(link)) : el("div", { class: "muted", text: "Nothing." }),
+    el("h3", { style: "margin-top:12px", text: `Imported by (${incoming.length})` }), incoming.length ? el("ul", { class: "plain", style: "list-style:none;padding:0;display:flex;gap:6px;flex-wrap:wrap" }, incoming.map(link)) : el("div", { class: "muted", text: "Nothing." }),
+    here.length ? el("div", {}, el("h3", { style: "margin-top:12px", text: `Violations (${here.length})` }), here.slice(0, 6).map((v) => el("div", { class: "small", style: "margin-top:6px" }, severityChip(v.severity, v.isNew), " ", v.message))) : null);
+}
+
+function graph() {
+  const t = target();
+  if (!t.ok && t.modules.length === 0) return el("div", { class: "card muted", text: `${t.label} could not be loaded, so there is no graph to show.` });
+  const groups = [...DATA.layers, null].map((layer) => ({ layer, nodes: t.modules.filter((m) => m.layer === layer).sort((a, b) => b.fanIn - a.fanIn || a.name.localeCompare(b.name)) })).filter((g) => g.nodes.length);
+  const width = Math.max(560, Math.min(880, window.innerWidth - 400));
+  const cell = 30, left = 112, cols = Math.max(4, Math.floor((width - left - 10) / cell));
+  const pos = new Map();
+  const svg = el("svg", { role: "img", "aria-label": `Module graph of ${t.label}: ${t.modules.length} modules, ${t.edges.length} imports. The Modules tab lists the same data as a table.` });
+  let y = 8;
+  const labels = [];
+  for (const g of groups) {
+    labels.push(el("text", { svg: true, class: "band", x: 4, y: y + 20, text: (g.layer ?? "no layer") + ` (${g.nodes.length})` }));
+    g.nodes.forEach((m, i) => pos.set(m.name, { x: left + (i % cols) * cell + cell / 2, y: y + Math.floor(i / cols) * cell + cell / 2, m }));
+    y += Math.ceil(g.nodes.length / cols) * cell + 26;
+  }
+  svg.setAttribute("viewBox", `0 0 ${width} ${y}`);
+  svg.setAttribute("height", y);
+  const near = new Set();
+  if (state.selected) for (const e of t.edges) { if (e.from === state.selected) near.add(e.to); if (e.to === state.selected) near.add(e.from); }
+  if (state.selected && pos.has(state.selected)) svg.classList.add("dim");
+  // A root module imports nearly everything: its fan of lines says nothing and buries the rest.
+  // Its imports are drawn only when it is the selected module.
+  const roots = new Set(t.modules.filter((m) => m.fanIn === 0 && m.fanOut > 8).map((m) => m.name));
+  for (const e of t.edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    if (roots.has(e.from) && state.selected !== e.from && !e.cycle && !e.violation) continue;
+    const cls = ["edge", e.cycle || e.violation ? "bad" : "", e.violation ? "layer" : "", e.from === state.selected ? "out" : "", e.to === state.selected ? "in" : ""].filter(Boolean).join(" ");
+    svg.append(el("line", { svg: true, class: cls, x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+  }
+  svg.append(...labels);
+  for (const [name, p] of pos) {
+    const cls = ["node", p.m.violations ? "flag" : "", name === state.selected ? "sel" : "", near.has(name) ? "near" : ""].filter(Boolean).join(" ");
+    const circle = el("circle", { svg: true, class: cls, cx: p.x, cy: p.y, r: 7, fill: layerColor(p.m.layer), tabindex: 0, role: "button", "aria-label": name });
+    const text = `${name} · ${p.m.layer ?? "no layer"} · imported by ${p.m.fanIn}, imports ${p.m.fanOut}` + (p.m.violations ? ` · ${plural(p.m.violations, "violation")}` : "");
+    circle.addEventListener("mousemove", (event) => showTip(event, text));
+    circle.addEventListener("mouseleave", hideTip);
+    const choose = () => { state.selected = state.selected === name ? null : name; hideTip(); render(); };
+    circle.addEventListener("click", choose);
+    circle.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } });
+    svg.append(circle);
+  }
+  const legend = el("div", { class: "legend" },
+    groups.map((g) => el("span", {}, el("span", { class: "dot", style: `background:${layerColor(g.layer)}` }), g.layer ?? "no layer")),
+    el("span", {}, el("span", { class: "dot", style: "background:none;border:2px solid var(--critical)" }), "has a violation"),
+    el("span", { text: "— imports  ·  red line: cycle or forbidden import" }),
+    state.selected ? el("span", { text: "solid: what it imports  ·  dashed: what imports it" }) : null,
+    roots.size && !roots.has(state.selected) ? el("span", { text: `imports of ${[...roots].join(", ")} hidden until selected` }) : null);
+  const search = el("input", { type: "search", placeholder: "Find a module", "aria-label": "Find a module", list: "module-names", onchange: (e) => { const hit = t.modules.find((m) => m.name.toLowerCase() === e.target.value.toLowerCase()) ?? t.modules.find((m) => m.name.toLowerCase().includes(e.target.value.toLowerCase())); if (hit && e.target.value) { state.selected = hit.name; render(); } } });
+  return el("div", { class: "graph-wrap" },
+    el("div", { class: "card" }, el("div", { class: "filters" }, search, el("datalist", { id: "module-names" }, t.modules.map((m) => el("option", { value: m.name }))),
+      state.selected ? el("button", { class: "btn", type: "button", text: "Clear selection", onclick: () => { state.selected = null; render(); } }) : null,
+      el("span", { class: "muted", text: `${plural(t.modules.length, "module")}, ${plural(t.edges.length, "import")}` })), legend, svg),
+    detailPanel());
+}
+
+function modulesTable() {
+  const t = target();
+  const columns = [["name", "Module"], ["layer", "Layer"], ["fanIn", "Imported by"], ["fanOut", "Imports"], ["instability", "Instability"], ["providers", "Providers"], ["exported", "Exported"], ["routes", "Routes"], ["violations", "Violations"]];
+  const rows = [...t.modules].sort((a, b) => {
+    const x = a[state.sort] ?? "", y = b[state.sort] ?? "";
+    const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+    return (state.desc ? -order : order) || a.name.localeCompare(b.name);
+  });
+  const head = el("tr", {}, columns.map(([key, label], i) => el("th", { class: i > 1 ? "num" : null, "aria-sort": state.sort === key ? (state.desc ? "descending" : "ascending") : null },
+    el("button", { type: "button", text: label + (state.sort === key ? (state.desc ? " ↓" : " ↑") : ""), onclick: () => { state.desc = state.sort === key ? !state.desc : i > 1; state.sort = key; render(); } }))));
+  const body = rows.map((m) => el("tr", { class: "click", onclick: () => { state.selected = m.name; state.tab = "graph"; render(); } },
+    el("td", { class: "mono", text: m.name }), el("td", {}, el("span", { class: "dot", style: `background:${layerColor(m.layer)}` }), m.layer ?? "–"),
+    ["fanIn", "fanOut", "instability", "providers", "exported", "routes", "violations"].map((key) => el("td", { class: "num", style: key === "violations" && m[key] ? "color:var(--critical);font-weight:600" : null, text: m[key] === null ? "–" : String(m[key]) }))));
+  return el("div", { class: "card" }, el("div", { class: "muted small", style: "margin-bottom:8px", text: "Click a row to open the module in the graph. Instability is imports / (imports + imported by): near 0 is a stable base many depend on, near 1 depends on many and is depended on by few." }),
+    el("div", { style: "overflow-x:auto" }, el("table", {}, el("thead", {}, head), el("tbody", {}, body))));
+}
+
+const TABS = [["overview", "Overview"], ["graph", "Graph"], ["violations", "Violations"], ["modules", "Modules"]];
+function render() {
+  const fresh = DATA.violations.filter((v) => v.isNew).length;
+  $("tabs").replaceChildren(...TABS.map(([id, label]) => el("button", { role: "tab", type: "button", "aria-selected": String(state.tab === id), text: id === "violations" && DATA.violations.length ? `${label} (${DATA.violations.length})` : label, onclick: () => { state.tab = id; render(); } })));
+  const view = { overview, graph, violations: violationList, modules: modulesTable }[state.tab]();
+  $("main").replaceChildren(view);
+  void fresh;
+}
+
+document.title = `${DATA.project}: architecture report`;
+$("title").textContent = `${DATA.project}: architecture report`;
+$("subtitle").textContent = `Generated ${new Date(DATA.generatedAt).toLocaleString()} by nest-atlas ${DATA.tool.version}` + (DATA.configFile ? "" : " · no atlas.config.json: default rules only");
+$("status").replaceChildren(el("span", { class: "chip " + (DATA.passed ? "good" : "critical"), text: DATA.passed ? "✓ check passes" : "✕ check fails" }));
+if (DATA.targets.length > 1) {
+  $("target-label").hidden = false;
+  $("target").replaceChildren(...DATA.targets.map((t, i) => el("option", { value: i, text: t.label + (t.ok ? "" : " (fails)") })));
+  $("target").addEventListener("change", (e) => { state.target = Number(e.target.value); state.selected = null; render(); });
+}
+window.addEventListener("resize", () => { if (state.tab === "graph") render(); });
+render();
+</script>
+</body>
+</html>

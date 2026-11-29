@@ -27,6 +27,7 @@ export function renderCheck(result: CheckResult, options: RenderOptions = {}): s
     const message = outcome.failure?.message.split("\n")[0] ?? "could not be loaded";
     lines.push(`  ${message}`);
     for (const line of (outcome.failure?.explanation ?? "").split("\n").filter(Boolean)) lines.push(`  ${line}`);
+    if (outcome.map) lines.push("  Its rules below were checked against the source, which does not see dynamic modules.");
   }
 
   const { violations, clean, unknownRules } = result.rules;

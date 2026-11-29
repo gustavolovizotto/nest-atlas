@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { runCheck } from "../check/check";
 import { checkToJson, renderCheck } from "../check/render";
@@ -9,6 +11,8 @@ import { buildAppMap } from "../map/build-map";
 import { serveStdio } from "../mcp/server";
 import { checkNotes, loadNotes } from "../notes/store";
 import { ProjectDetectionError } from "../project/detect";
+import { summarizeFacts } from "../report/metrics";
+import { AnalysisError, buildReport, renderReport } from "../report/report";
 import { BASELINE_FILE, writeBaseline } from "../rules/baseline";
 import { toolVersion } from "../util/version";
 import { runDoctor } from "./doctor";
@@ -20,6 +24,7 @@ The architecture of your NestJS app, checked in seconds.
 
 Usage:
   nest-atlas check             Load every app and profile, apply the architecture rules
+  nest-atlas report            Write an interactive HTML report of the architecture
   nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
   nest-atlas init --config     Write a starting atlas.config.json from what the source shows
   nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
@@ -39,6 +44,9 @@ Options:
   --timeout <ms>     check, map: give up loading an app after this long (default: 60000)
   --update-baseline  check: record the current violations as known, so only new ones fail
   --all              check: also list the violations the baseline already knows
+  --out <file>       report: where to write the HTML (default: atlas-report.html)
+  --facts            report: print the facts as JSON instead of writing the HTML
+  --analysis <file>  report: include a written review (JSON produced by the atlas-review skill)
   --print            init, guidelines: show what would be written without writing it
   --check            guidelines: exit 1 if the block in the files is missing or out of date
                      notes: exit 1 if a note points at something that no longer exists
@@ -60,6 +68,9 @@ interface Flags {
   updateBaseline: boolean;
   all: boolean;
   print: boolean;
+  out?: string;
+  facts: boolean;
+  analysis?: string;
   config: boolean;
   check: boolean;
   files?: string[];
@@ -97,6 +108,30 @@ function init(flags: Flags): number {
   if (result.status !== "printed") {
     console.log("\nRestart your AI agent in this project so it picks up the new server.");
   }
+  return 0;
+}
+
+async function report(flags: Flags): Promise<number> {
+  const { data, root } = await buildReport({
+    cwd: flags.cwd,
+    useCache: flags.useCache,
+    timeoutMs: flags.timeoutMs,
+    analysisFile: flags.analysis,
+  });
+  if (flags.facts) {
+    console.log(JSON.stringify(summarizeFacts(data), null, 2));
+    return 0;
+  }
+  const file = path.resolve(root, flags.out ?? "atlas-report.html");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, renderReport(data));
+  const fresh = data.violations.filter((violation) => violation.isNew).length;
+  console.log("Wrote " + file);
+  console.log(
+    data.targets.filter((target) => target.ok).length + " of " + data.targets.length + " apps start, " +
+      fresh + " new and " + (data.violations.length - fresh) + " known violations" +
+      (data.analysis ? ", with a written review." : "."),
+  );
   return 0;
 }
 
@@ -185,6 +220,9 @@ async function main(argv: string[]): Promise<number> {
       "update-baseline": { type: "boolean", default: false },
       all: { type: "boolean", default: false },
       print: { type: "boolean", default: false },
+      out: { type: "string" },
+      facts: { type: "boolean", default: false },
+      analysis: { type: "string" },
       config: { type: "boolean", default: false },
       check: { type: "boolean", default: false },
       file: { type: "string", multiple: true },
@@ -222,6 +260,9 @@ async function main(argv: string[]): Promise<number> {
     updateBaseline: values["update-baseline"],
     all: values.all,
     print: values.print,
+    out: values.out,
+    facts: values.facts,
+    analysis: values.analysis,
     config: values.config,
     check: values.check,
     files: values.file,
@@ -230,6 +271,8 @@ async function main(argv: string[]): Promise<number> {
   switch (command) {
     case "check":
       return check(flags);
+    case "report":
+      return report(flags);
     case "mcp":
       // The process now lives for as long as the client keeps stdin open.
       await serveStdio({ cwd: flags.cwd, entry: flags.entry, app: flags.app });
@@ -260,7 +303,7 @@ main(process.argv.slice(2)).then(
   (error: unknown) => {
     if (error instanceof ProjectDetectionError) {
       console.error(`${error.message}\n${error.hint}`);
-    } else if (error instanceof ConfigError) {
+    } else if (error instanceof ConfigError || error instanceof AnalysisError) {
       console.error(error.message);
     } else {
       console.error(error instanceof Error ? error.message : String(error));

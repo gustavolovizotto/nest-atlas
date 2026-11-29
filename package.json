@@ -31,7 +31,9 @@
   "types": "dist/index.d.ts",
   "files": [
     "dist",
-    "!dist/**/*.map"
+    "!dist/**/*.map",
+    "assets",
+    "skills"
   ],
   "engines": {
     "node": ">=20"
