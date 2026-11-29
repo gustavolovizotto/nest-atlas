@@ -157,7 +157,16 @@ export function routesOfClass(cls: StaticClass): StaticRoute[] {
   return routes;
 }
 
+/** Property decorators of TypeORM and MikroORM. The names do not collide, so both are read without configuration. */
 const COLUMN_KINDS: Record<string, Entity["columns"][number]["kind"]> = {
+  // MikroORM
+  PrimaryKey: "primary",
+  SerializedPrimaryKey: "primary",
+  Property: "column",
+  Enum: "column",
+  Formula: "column",
+  Embedded: "column",
+  // TypeORM
   PrimaryGeneratedColumn: "primary",
   PrimaryColumn: "primary",
   ObjectIdColumn: "primary",
@@ -193,7 +202,8 @@ export function deriveEntities(index: ClassIndex): Entity[] {
       const decorator = cls.decorators.find((d) => d.name === "Entity" || d.name === "ChildEntity");
       return {
         name: cls.name,
-        table: decorator ? firstString(decorator.args, "name") : null,
+        // TypeORM: @Entity("users") or { name }. MikroORM: { tableName }.
+        table: decorator ? (firstString(decorator.args, "tableName") ?? firstString(decorator.args, "name")) : null,
         file: cls.file,
         line: cls.line,
         extends: cls.extends,

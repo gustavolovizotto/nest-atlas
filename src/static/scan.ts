@@ -107,7 +107,7 @@ const typeText = (node: { getTypeNode(): Node | undefined }) =>
 function referencedName(expression: Expression | undefined, file: SourceFile, depth = 0): string | null {
   if (!expression || depth > 4) return null;
   if (Node.isIdentifier(expression)) {
-    const declaration = file.getVariableDeclaration(expression.getText());
+    const declaration = findVariable(file, expression.getText());
     const initializer = declaration?.getInitializer();
     return initializer ? referencedName(initializer, file, depth + 1) : expression.getText();
   }
@@ -133,15 +133,75 @@ function referencedName(expression: Expression | undefined, file: SourceFile, de
 }
 
 /** Elements of an array written inline or held in a local constant. */
-function arrayElements(expression: Expression | undefined, file: SourceFile): Expression[] {
-  if (!expression) return [];
+/** A variable declared anywhere in the file: at the top, or inside the function that builds a list. */
+function findVariable(file: SourceFile, name: string) {
+  return (
+    file.getVariableDeclaration(name) ??
+    file.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find((declaration) => declaration.getName() === name)
+  );
+}
+
+/** What a locally declared function can return: the expression of each `return`, or an arrow's body. */
+function returnedExpressions(file: SourceFile, name: string): Expression[] {
+  const declared = file.getFunction(name);
+  if (declared) {
+    return declared
+      .getDescendantsOfKind(SyntaxKind.ReturnStatement)
+      .map((statement) => statement.getExpression())
+      .filter((expression): expression is Expression => expression !== undefined);
+  }
+  const initializer = findVariable(file, name)?.getInitializer();
+  if (initializer && (Node.isArrowFunction(initializer) || Node.isFunctionExpression(initializer))) {
+    const body = initializer.getBody();
+    if (Node.isExpression(body)) return [body];
+    return body
+      .getDescendantsOfKind(SyntaxKind.ReturnStatement)
+      .map((statement) => statement.getExpression())
+      .filter((expression): expression is Expression => expression !== undefined);
+  }
+  return [];
+}
+
+/**
+ * Elements of a list written inline, held in a constant, or built by a local function.
+ *
+ * Lists that depend on a condition (`flag ? a : []`, an early `return`) yield every element
+ * that can appear in any branch: the result is what the list may contain, not what it contains
+ * under one particular environment. Only the runtime engine knows the latter.
+ */
+function arrayElements(expression: Expression | undefined, file: SourceFile, depth = 0): Expression[] {
+  if (!expression || depth > 6) return [];
+  const again = (next: Expression | undefined) => arrayElements(next, file, depth + 1);
   if (Node.isArrayLiteralExpression(expression)) {
     return expression.getElements().flatMap((element) =>
-      Node.isSpreadElement(element) ? arrayElements(element.getExpression(), file) : [element],
+      Node.isSpreadElement(element) ? again(element.getExpression()) : [element],
     );
   }
-  if (Node.isIdentifier(expression)) {
-    return arrayElements(file.getVariableDeclaration(expression.getText())?.getInitializer(), file);
+  if (Node.isIdentifier(expression)) return again(findVariable(file, expression.getText())?.getInitializer());
+  if (Node.isConditionalExpression(expression)) {
+    return [...again(expression.getWhenTrue()), ...again(expression.getWhenFalse())];
+  }
+  if (Node.isParenthesizedExpression(expression) || Node.isAsExpression(expression)) {
+    return again(expression.getExpression());
+  }
+  if (Node.isCallExpression(expression)) {
+    const callee = expression.getExpression();
+    // `[...a].concat(b)`, `a.filter(Boolean)`: the list being transformed still holds the elements.
+    if (Node.isPropertyAccessExpression(callee)) {
+      return [
+        ...again(callee.getExpression()),
+        ...(callee.getName() === "concat" ? expression.getArguments().flatMap((arg) => again(arg as Expression)) : []),
+      ];
+    }
+    if (Node.isIdentifier(callee)) {
+      const seen = new Set<string>();
+      return returnedExpressions(file, callee.getText())
+        .flatMap(again)
+        .filter((element) => {
+          const text = element.getText();
+          return seen.has(text) ? false : (seen.add(text), true);
+        });
+    }
   }
   return [];
 }

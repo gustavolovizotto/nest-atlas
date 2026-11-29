@@ -12,3 +12,4 @@ PLANO.md
 *.tgz
 release/
 PLANO-V3.md
+fixtures/.generated/

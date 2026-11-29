@@ -11,12 +11,12 @@ export const listEntities = defineTool({
   name: "list_entities",
   title: "List entities",
   description:
-    "Lists the database entities declared in this app (TypeORM @Entity classes) with table name, " +
+    "Lists the database entities declared in this app (TypeORM or MikroORM @Entity classes) with table name, " +
     "column count and relations. Use it to learn the data model before writing a query or a migration.",
   input: {},
   run(map) {
     if (!map.engine.static) return NO_SOURCE;
-    if (map.entities.length === 0) return "No @Entity classes found. Only TypeORM entities are recognized for now.";
+    if (map.entities.length === 0) return "No @Entity classes found. TypeORM and MikroORM entities are recognized.";
     const lines = [`${plural(map.entities.length, "entity", "entities")}:`];
     for (const entity of map.entities) {
       const relations = entity.columns

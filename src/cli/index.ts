@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { runCheck } from "../check/check";
 import { checkToJson, renderCheck } from "../check/render";
 import { ConfigError } from "../config/config";
+import { suggestConfig } from "../config/suggest";
 import { runGuidelines } from "../guidelines/apply";
 import { buildAppMap } from "../map/build-map";
 import { serveStdio } from "../mcp/server";
@@ -20,6 +21,7 @@ The architecture of your NestJS app, checked in seconds.
 Usage:
   nest-atlas check             Load every app and profile, apply the architecture rules
   nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
+  nest-atlas init --config     Write a starting atlas.config.json from what the source shows
   nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
   nest-atlas map [options]     Print a map of the app in the current directory
   nest-atlas doctor            Check that this project can be mapped, and what to fix if not
@@ -58,6 +60,7 @@ interface Flags {
   updateBaseline: boolean;
   all: boolean;
   print: boolean;
+  config: boolean;
   check: boolean;
   files?: string[];
 }
@@ -74,6 +77,13 @@ async function check(flags: Flags): Promise<number> {
 }
 
 function init(flags: Flags): number {
+  if (flags.config) {
+    const suggested = suggestConfig({ cwd: flags.cwd, print: flags.print });
+    if (suggested.status === "printed") console.log(suggested.text);
+    else if (suggested.status === "exists") console.log(suggested.file + " already exists; it was not changed. Use --print to see a fresh draft.");
+    else console.log("Created " + suggested.file + ". Review the apps, layers and rules, then run: npx nest-atlas check");
+    return 0;
+  }
   const result = initProject({ cwd: flags.cwd, print: flags.print });
   const snippet = JSON.stringify({ mcpServers: { "nest-atlas": result.entry } }, null, 2);
   const messages: Record<typeof result.status, string> = {
@@ -175,6 +185,7 @@ async function main(argv: string[]): Promise<number> {
       "update-baseline": { type: "boolean", default: false },
       all: { type: "boolean", default: false },
       print: { type: "boolean", default: false },
+      config: { type: "boolean", default: false },
       check: { type: "boolean", default: false },
       file: { type: "string", multiple: true },
       app: { type: "string" },
@@ -211,6 +222,7 @@ async function main(argv: string[]): Promise<number> {
     updateBaseline: values["update-baseline"],
     all: values.all,
     print: values.print,
+    config: values.config,
     check: values.check,
     files: values.file,
   };
