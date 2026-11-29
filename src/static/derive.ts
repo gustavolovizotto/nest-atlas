@@ -214,9 +214,41 @@ const HANDLER_KINDS: Record<string, Handler["kind"]> = {
   SubscribeMessage: "websocket",
 };
 
-export function deriveHandlers(index: ClassIndex, moduleOf: (className: string) => string | null): Handler[] {
+/** A decorator of the project's own that marks a handler, declared in atlas.config.json. */
+export interface HandlerDecorator {
+  decorator: string;
+  kind: Handler["kind"];
+  /** Method that does the work when the decorator sits on the class. */
+  method: string;
+}
+
+export function deriveHandlers(
+  index: ClassIndex,
+  moduleOf: (className: string) => string | null,
+  vocabulary: HandlerDecorator[] = [],
+): Handler[] {
   const handlers: Handler[] = [];
   for (const cls of index.facts.classes) {
+    // The project's own decorators first: on the class (one handler, its work method)
+    // or on a method (one handler per decorated method).
+    for (const word of vocabulary) {
+      const common = { className: cls.name, moduleName: moduleOf(cls.name), file: cls.file, kind: word.kind };
+      const onClass = cls.decorators.find((decorator) => decorator.name === word.decorator);
+      if (onClass) {
+        const method = cls.methods.find((candidate) => candidate.name === word.method);
+        handlers.push({
+          ...common,
+          pattern: unquote(onClass.args) || "(default)",
+          method: method?.name ?? word.method,
+          line: method?.line ?? cls.line,
+        });
+      }
+      for (const method of cls.methods) {
+        const onMethod = method.decorators.find((decorator) => decorator.name === word.decorator);
+        if (!onMethod) continue;
+        handlers.push({ ...common, pattern: unquote(onMethod.args) || "(default)", method: method.name, line: method.line });
+      }
+    }
     const processor = cls.decorators.find((decorator) => decorator.name === "Processor");
     const queue = processor ? (firstString(processor.args, "name") ?? processor.args) : null;
     const base = { className: cls.name, moduleName: moduleOf(cls.name), file: cls.file };

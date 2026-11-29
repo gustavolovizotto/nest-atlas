@@ -11,6 +11,8 @@ export interface ServerOptions {
   /** Directory of the NestJS project to answer about. */
   cwd: string;
   entry?: string;
+  /** App, or app/profile, to answer about by default. */
+  app?: string;
 }
 
 const INSTRUCTIONS =
@@ -38,7 +40,7 @@ const text = (value: string, isError = false): ToolResult => ({
  */
 async function answer(tool: Tool, args: unknown, options: ServerOptions): Promise<ToolResult> {
   try {
-    const result = await buildAppMap({ cwd: options.cwd, entry: options.entry });
+    const result = await buildAppMap({ cwd: options.cwd, entry: options.entry, app: options.app });
     if (!result.ok) return text(renderFailure(result.failure), true);
     const root = result.project.root;
     return text(tool.run(result.map, args, { root, notes: loadNotes(root) }));

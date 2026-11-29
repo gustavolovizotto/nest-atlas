@@ -189,7 +189,7 @@ describe("command line", () => {
   it("prints the whole map as JSON with --json", () => {
     const result = run("map", "--cwd", fixture("basic"), "--json");
     expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 2, project: { name: "fixture-basic" } });
+    expect(JSON.parse(result.stdout)).toMatchObject({ schemaVersion: 3, project: { name: "fixture-basic" } });
   });
 
   it("still prints a map, with a warning, when the app cannot be loaded", () => {

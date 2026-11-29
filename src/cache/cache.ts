@@ -6,7 +6,7 @@ import type { ProjectInfo } from "../project/detect";
 
 const SOURCE_EXTENSIONS = new Set([".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"]);
 const SKIPPED_DIRS = new Set(["node_modules", ".git", "coverage"]);
-const CONFIG_FILES = ["package.json", "tsconfig.json", "tsconfig.build.json", "nest-cli.json"];
+const CONFIG_FILES = ["atlas.config.json", "package.json", "tsconfig.json", "tsconfig.build.json", "nest-cli.json"];
 
 function listSourceFiles(dir: string, found: string[] = []): string[] {
   let entries: fs.Dirent[];
@@ -39,6 +39,8 @@ export function computeCacheKey(project: ProjectInfo, toolVersion: string): stri
       project.loader,
       path.relative(project.root, project.entryFile),
       project.exportName,
+      project.target,
+      Object.entries(project.profileEnv).sort(),
     ]),
   );
   const files = [
@@ -66,7 +68,10 @@ export function cacheFileOf(project: ProjectInfo): string {
   const base = fs.existsSync(nodeModules)
     ? path.join(nodeModules, ".cache", "nest-atlas")
     : path.join(project.root, ".nest-atlas");
-  return path.join(base, "app-map.json");
+  // One stored map per app and profile: they are different graphs of the same source.
+  const { app, profile } = project.target;
+  const safe = (text: string) => text.replace(/[^A-Za-z0-9_.-]+/g, "_");
+  return path.join(base, "app-map." + safe(app) + "." + safe(profile) + ".json");
 }
 
 export function readCachedMap(project: ProjectInfo, key: string): AppMap | null {

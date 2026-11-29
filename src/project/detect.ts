@@ -26,6 +26,9 @@ export interface ProjectInfo {
   env: Record<string, string>;
   /** Directories whose contents decide whether a cached map is still valid. */
   sourceRoots: string[];
+  target: Target;
+  /** Env variables of the profile; part of what identifies a cached map. */
+  profileEnv: Record<string, string>;
 }
 
 export interface DetectOptions {
@@ -34,7 +37,19 @@ export interface DetectOptions {
   entry?: string;
   /** Force a loader instead of picking one. */
   loader?: LoaderKind;
+  /** Which app and profile of the project this is; set from atlas.config.json. */
+  target?: Target;
+  /** Environment variables of the profile, applied when the app is loaded. */
+  env?: Record<string, string>;
 }
+
+/** One way of running the project: an app (root module) under one profile (set of env variables). */
+export interface Target {
+  app: string;
+  profile: string;
+}
+
+export const DEFAULT_TARGET: Target = { app: "app", profile: "default" };
 
 export class ProjectDetectionError extends Error {
   constructor(
@@ -60,7 +75,7 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
-function findRoot(cwd: string): string {
+export function findProjectRoot(cwd: string): string {
   let dir = path.resolve(cwd);
   for (;;) {
     if (fs.existsSync(path.join(dir, "package.json"))) return dir;
@@ -120,7 +135,8 @@ function hasPathAliases(root: string): boolean {
 }
 
 export function detectProject(options: DetectOptions): ProjectInfo {
-  const root = findRoot(options.cwd);
+  const root = findProjectRoot(options.cwd);
+  const profileEnv = options.env ?? {};
   const pkg = readJson(path.join(root, "package.json")) ?? {};
   const name = typeof pkg.name === "string" ? pkg.name : path.basename(root);
 
@@ -157,6 +173,8 @@ export function detectProject(options: DetectOptions): ProjectInfo {
     sourceDir: sourceRoot,
     hasSource,
     mainFile: path.join(sourceRoot, "main.ts"),
+    target: options.target ?? DEFAULT_TARGET,
+    profileEnv,
   };
 
   if (wanted === "ts-node" && canUseTsNode && tsNodeRegister) {
@@ -170,7 +188,7 @@ export function detectProject(options: DetectOptions): ProjectInfo {
       loaderProblem: null,
       nodeArgs,
       // Type errors are the compiler's job; the probe only needs the code to run.
-      env: { TS_NODE_TRANSPILE_ONLY: "1" },
+      env: { ...profileEnv, TS_NODE_TRANSPILE_ONLY: "1" },
       sourceRoots: [sourceRoot],
     };
   }
@@ -182,7 +200,7 @@ export function detectProject(options: DetectOptions): ProjectInfo {
       loader: "dist",
       loaderProblem: null,
       nodeArgs: [],
-      env: {},
+      env: { ...profileEnv },
       sourceRoots: hasSource ? [path.dirname(distEntry), sourceRoot] : [path.dirname(distEntry)],
     };
   }
@@ -201,7 +219,7 @@ export function detectProject(options: DetectOptions): ProjectInfo {
       loader: null,
       loaderProblem: problem,
       nodeArgs: [],
-      env: {},
+      env: { ...profileEnv },
       sourceRoots: [sourceRoot],
     };
   }

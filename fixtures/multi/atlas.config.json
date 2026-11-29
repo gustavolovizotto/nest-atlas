@@ -1,0 +1,29 @@
+{
+  // An API and a worker. The worker loads a different set of modules per WORKER_KIND.
+  "apps": [
+    { "name": "api", "entry": "src/app.module.ts#AppModule" },
+    {
+      "name": "worker",
+      "entry": "src/worker/worker.module.ts#WorkerModule",
+      "profiles": [
+        { "name": "default" },
+        { "name": "priority", "env": { "WORKER_KIND": "priority" } },
+        { "name": "batch", "env": { "WORKER_KIND": "batch" } }
+      ]
+    }
+  ],
+  "vocabulary": {
+    "handlers": [{ "decorator": "QueueConsumer", "kind": "queue" }]
+  },
+  "layers": {
+    "domain": "src/modules/*",
+    "integration": "src/integrations/*",
+    "shared": "src/shared/*"
+  },
+  "rules": {
+    "layer-imports": ["error", { "allow": { "domain": ["shared"], "integration": ["domain", "shared"] } }],
+    "class-injects": ["error", { "from": "*Controller", "forbid": ["*Repository"] }],
+    "not-visible": ["error", [{ "provider": "LedgerWriter", "outside": "BillingModule" }]],
+    "routes-guarded": "warn"
+  }
+}

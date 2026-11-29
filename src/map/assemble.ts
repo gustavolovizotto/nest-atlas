@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import type { AtlasConfig } from "../config/config";
 import { APP_MAP_SCHEMA_VERSION, AppMapSchema, type AppMap } from "../model/app-map";
 import { normalizeProbeResult } from "../probe/normalize";
 import type { ProbeFailure, ProbeSuccess } from "../probe/probe-child";
@@ -18,6 +19,8 @@ import type { StaticFacts } from "../static/scan";
 
 export interface AssembleInput {
   project: ProjectInfo;
+  /** The project's atlas.config.json; its vocabulary shapes what counts as a handler. */
+  config?: AtlasConfig;
   /** What Nest reported, or null when the app could not be loaded. */
   probe: ProbeSuccess | null;
   probeFailure: Pick<ProbeFailure, "stage" | "message"> | null;
@@ -111,6 +114,8 @@ export function assembleMap(input: AssembleInput): AppMap {
     tool: { name: "nest-atlas", version: input.toolVersion },
     project: {
       name: project.name,
+      app: project.target.app,
+      profile: project.target.profile,
       nestVersion: probe?.nestVersion ?? installedNestVersion(project.root),
       platform: probe?.platform ?? declaredPlatform(project.root),
     },
@@ -127,7 +132,7 @@ export function assembleMap(input: AssembleInput): AppMap {
     routes: graph.routes,
     shapes: index ? deriveShapes(index, graph.routes) : [],
     entities: index ? deriveEntities(index) : [],
-    handlers: index ? deriveHandlers(index, moduleOf) : [],
+    handlers: index ? deriveHandlers(index, moduleOf, input.config?.vocabulary.handlers ?? []) : [],
     configKeys: facts?.configKeys ?? [],
     bootstrap: facts?.bootstrap ?? null,
   } satisfies AppMap);

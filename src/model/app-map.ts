@@ -5,7 +5,7 @@ import { z } from "zod";
  * Engines (runtime probe, static analysis) write it; tools only read it.
  * Changing a field here is a breaking change for every tool response.
  */
-export const APP_MAP_SCHEMA_VERSION = 2;
+export const APP_MAP_SCHEMA_VERSION = 3;
 
 /** `app`: the user's code. `library`: an installed package. `core`: Nest's own internals. */
 export const OriginSchema = z.enum(["app", "library", "core"]);
@@ -184,6 +184,10 @@ export const AppMapSchema = z.object({
   tool: z.object({ name: z.string(), version: z.string() }),
   project: z.object({
     name: z.string(),
+    /** Which app (root module) of the project this map is of. `app` when the project has one. */
+    app: z.string(),
+    /** Which profile (set of env variables) the app was loaded under. */
+    profile: z.string(),
     /** Version of @nestjs/core installed in the project; null when it could not be read. */
     nestVersion: z.string().nullable(),
     /** `express`, `fastify`, or null when unknown. */
