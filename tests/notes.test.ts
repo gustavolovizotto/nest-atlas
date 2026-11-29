@@ -140,7 +140,7 @@ describe("notes through the MCP server", () => {
 
   it("starts with no notes and answers as before", async () => {
     expect(await call("list_notes")).toContain("No team notes yet");
-    expect(await call("describe_module", { name: "UsersModule" })).not.toContain("Team notes");
+    expect(await call("describe", { name: "UsersModule" })).not.toContain("Team notes");
   });
 
   it("saves a note and returns it in later answers about the same thing", async () => {
@@ -152,11 +152,11 @@ describe("notes through the MCP server", () => {
     expect(saved).toContain("Saved .atlas/notes/usersmodule-users-are-soft-deleted.md, anchored to module:UsersModule.");
     expect(fs.existsSync(path.join(COPY, ".atlas", "notes", "usersmodule-users-are-soft-deleted.md"))).toBe(true);
 
-    const described = await call("describe_module", { name: "UsersModule" });
+    const described = await call("describe", { name: "UsersModule" });
     expect(described).toContain("Team notes (1), written by people and agents who worked on this:");
     expect(described).toMatch(/- Users are soft-deleted \[\d{4}-\d{2}-\d{2}\]\n    Never issue DELETE on the users table\./);
     // A note on one module does not leak into another.
-    expect(await call("describe_module", { name: "OrdersModule" })).not.toContain("Team notes");
+    expect(await call("describe", { name: "OrdersModule" })).not.toContain("Team notes");
   });
 
   it("attaches notes to routes, providers and the whole app", async () => {
@@ -164,14 +164,14 @@ describe("notes through the MCP server", () => {
     await call("add_note", { anchor: "provider:UsersService", title: "list() is cached", body: "Results are cached for 60 seconds; do not rely on it right after a write." });
     await call("add_note", { anchor: "app", title: "All times are UTC", body: "Convert at the edge, never in services." });
 
-    expect(await call("describe_route", { path: "/users", method: "POST" })).toContain("- Idempotent by email");
-    expect(await call("find_provider", { query: "UsersService" })).toContain("- list() is cached");
-    expect(await call("who_injects", { name: "UsersService" })).toContain("- list() is cached");
-    const overview = await call("app_overview");
+    expect(await call("describe", { name: "POST /users" })).toContain("- Idempotent by email");
+    expect(await call("find", { query: "UsersService" })).toContain("- list() is cached");
+    expect(await call("impact", { name: "UsersService" })).toContain("- list() is cached");
+    const overview = await call("overview");
     expect(overview).toContain("- All times are UTC");
     expect(overview).toContain("The team keeps 4 notes about this app (list_notes)");
     // The module answer points at notes on its parts without repeating them.
-    expect(await call("describe_module", { name: "UsersModule" })).toMatch(/There are also 2 notes on things inside it \(.*provider:UsersService.*\)/);
+    expect(await call("describe", { name: "UsersModule" })).toMatch(/There are also 2 notes on things inside it \(.*provider:UsersService.*\)/);
   });
 
   it("refuses an anchor that does not exist, and a duplicate title", async () => {

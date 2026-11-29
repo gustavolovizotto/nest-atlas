@@ -109,7 +109,7 @@ export const describeModule = defineTool({
       const close = suggest(names, name);
       return (
         `No module named "${name}".` +
-        (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use list_modules to see what exists.")
+        (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use list with what: modules to see what exists.")
       );
     }
     if (matches.length === 1 && matches[0]) return describe(map, matches[0], context);

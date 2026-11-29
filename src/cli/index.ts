@@ -15,6 +15,8 @@ import { summarizeFacts } from "../report/metrics";
 import { AnalysisError, buildReport, renderReport } from "../report/report";
 import { BASELINE_FILE, writeBaseline } from "../rules/baseline";
 import { toolVersion } from "../util/version";
+import { runHook, type HookInput } from "../hook/hook";
+import { installHook, installSkill } from "./agent-setup";
 import { runDoctor } from "./doctor";
 import { initProject } from "./init";
 import { renderFailure, renderSummary } from "./render";
@@ -27,6 +29,9 @@ Usage:
   nest-atlas report            Write an interactive HTML report of the architecture
   nest-atlas init [--print]    Register the MCP server in this project's .mcp.json
   nest-atlas init --config     Write a starting atlas.config.json from what the source shows
+  nest-atlas init --hook       Claude Code: run the check when the agent finishes, and send it
+                               back if the session broke the architecture
+  nest-atlas init --skill      Claude Code: install the atlas-review skill (written review)
   nest-atlas mcp               Start the MCP server on stdio (what your AI agent runs)
   nest-atlas map [options]     Print a map of the app in the current directory
   nest-atlas doctor            Check that this project can be mapped, and what to fix if not
@@ -72,6 +77,8 @@ interface Flags {
   facts: boolean;
   analysis?: string;
   config: boolean;
+  hook: boolean;
+  skill: boolean;
   check: boolean;
   files?: string[];
 }
@@ -88,6 +95,17 @@ async function check(flags: Flags): Promise<number> {
 }
 
 function init(flags: Flags): number {
+  if (flags.hook || flags.skill) {
+    const results = [flags.hook ? installHook({ cwd: flags.cwd }) : null, flags.skill ? installSkill({ cwd: flags.cwd }) : null];
+    for (const result of results) {
+      if (!result) continue;
+      const verb = { created: "Created", updated: "Updated", unchanged: "Already up to date:" }[result.status];
+      console.log(verb + " " + result.file);
+      if (result.warning) console.log("Note: " + result.warning);
+    }
+    console.log("Commit the .claude folder so the team gets it, and restart your agent in this project.");
+    return 0;
+  }
   if (flags.config) {
     const suggested = suggestConfig({ cwd: flags.cwd, print: flags.print });
     if (suggested.status === "printed") console.log(suggested.text);
@@ -107,6 +125,23 @@ function init(flags: Flags): number {
   if (result.warning) console.log(`\nNote: ${result.warning}`);
   if (result.status !== "printed") {
     console.log("\nRestart your AI agent in this project so it picks up the new server.");
+  }
+  return 0;
+}
+
+/** Entry point of the Claude Code hook: the event arrives as JSON on stdin, the decision leaves as JSON on stdout. */
+async function hook(flags: Flags): Promise<number> {
+  let input: HookInput = {};
+  try {
+    input = JSON.parse(fs.readFileSync(0, "utf8")) as HookInput;
+  } catch {
+    // No event on stdin: behave as a Stop hook of an unknown session.
+  }
+  try {
+    const outcome = await runHook(input, flags.cwd);
+    if (outcome.output) console.log(JSON.stringify(outcome.output));
+  } catch {
+    // A hook that cannot run must never stop the agent from finishing.
   }
   return 0;
 }
@@ -224,6 +259,8 @@ async function main(argv: string[]): Promise<number> {
       facts: { type: "boolean", default: false },
       analysis: { type: "string" },
       config: { type: "boolean", default: false },
+      hook: { type: "boolean", default: false },
+      skill: { type: "boolean", default: false },
       check: { type: "boolean", default: false },
       file: { type: "string", multiple: true },
       app: { type: "string" },
@@ -264,6 +301,8 @@ async function main(argv: string[]): Promise<number> {
     facts: values.facts,
     analysis: values.analysis,
     config: values.config,
+    hook: values.hook,
+    skill: values.skill,
     check: values.check,
     files: values.file,
   };
@@ -273,6 +312,8 @@ async function main(argv: string[]): Promise<number> {
       return check(flags);
     case "report":
       return report(flags);
+    case "hook":
+      return hook(flags);
     case "mcp":
       // The process now lives for as long as the client keeps stdin open.
       await serveStdio({ cwd: flags.cwd, entry: flags.entry, app: flags.app });

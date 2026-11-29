@@ -77,7 +77,7 @@ function moduleSection(map: AppMap, appModules: AppModule[]): string[] {
   lines.push(
     "",
     "A provider is injectable outside its module only if the module lists it in `exports`. " +
-      "Before injecting across modules, check with the `how_to_use` tool.",
+      "Before injecting across modules, check with the `can_inject` tool.",
   );
   return lines;
 }
@@ -262,7 +262,7 @@ function dataSection(map: AppMap): string[] {
     const kinds = new Map<string, number>();
     for (const handler of map.handlers) kinds.set(handler.kind, (kinds.get(handler.kind) ?? 0) + 1);
     lines.push(
-      `- Work outside HTTP requests: ${[...kinds.entries()].sort().map(([kind, count]) => `${count} ${kind} ${count === 1 ? "handler" : "handlers"}`).join(", ")} (see the \`list_handlers\` tool).`,
+      `- Work outside HTTP requests: ${[...kinds.entries()].sort().map(([kind, count]) => `${count} ${kind} ${count === 1 ? "handler" : "handlers"}`).join(", ")} (see the \`list\` tool).`,
     );
   }
   if (map.configKeys.length > 0) {
@@ -314,9 +314,9 @@ export function generateGuidelines(input: GuidelineInput): string {
     [
       "### Before changing code, ask the app",
       "",
-      "The `nest-atlas` MCP tools answer from the running module graph. Use `find_provider` before creating a service, " +
-        "`how_to_use` before adding a constructor dependency, `describe_module` or `describe_route` before changing one, " +
-        "and `diagnose` after structural changes. When you learn something about a module, route or provider that " +
+      "The `nest-atlas` MCP tools answer from the running module graph. Use `find` before creating a class, " +
+        "`can_inject` before adding a constructor dependency, `describe` before changing a module or a route, " +
+        "and `check` after changing modules, providers or imports. When you learn something about a module, route or provider that " +
         "the code does not show, record it with `add_note`: it comes back in later answers about it.",
     ],
   ];

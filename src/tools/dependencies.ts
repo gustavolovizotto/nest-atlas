@@ -32,7 +32,7 @@ function notFound(map: AppMap, name: string): string {
     map.providers.filter((provider) => provider.origin !== "core").map((provider) => provider.name),
     name,
   );
-  return `No provider named "${name}".` + (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use find_provider to search.");
+  return `No provider named "${name}".` + (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use find to search.");
 }
 
 function tree(

@@ -107,7 +107,7 @@ export const listRoutes = defineTool({
         ? `Applied to every route by the app: ${appWide.join(", ")}.`
         : "No app-wide guards, pipes, interceptors or filters are registered through modules.",
       ...bootstrapLines(map),
-      "Use describe_route for one route's parameters, body and response types.",
+      "Use describe with the route, such as POST /users, for its parameters, body and response types.",
       ...engineNote(map),
     );
     if (offset + page.length < matching.length) {

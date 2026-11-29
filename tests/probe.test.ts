@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import * as path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildAppMap, type AppMap } from "../dist/index";
 import {
   appModuleNames,
@@ -145,6 +146,9 @@ describe("compiled build as the source", () => {
 });
 
 describe("app that fails while being imported", () => {
+  // A map stored by an earlier run with the env set would, correctly, be reused: start clean.
+  beforeEach(() => fs.rmSync(path.join(fixture("broken-import"), ".nest-atlas"), { recursive: true, force: true }));
+
   it("maps it from the source alone and says why the app was not loaded", async () => {
     const result = await buildAppMap({ cwd: fixture("broken-import"), useCache: false });
     if (!result.ok) throw new Error("expected a source-only map");

@@ -64,8 +64,7 @@ export const listNotes = defineTool({
   description:
     "Lists the team's notes about this app, with what each is anchored to. Marks orphaned notes, whose " +
     "module, provider, route or entity no longer exists, so they can be re-anchored or deleted. Notes " +
-    "about a specific thing already come with describe_module, describe_route, find_provider and " +
-    "describe_entity; use this to browse or search all of them.",
+    "about a specific thing already come with describe and find; use this to browse or search all of them.",
   input: {
     query: z.string().optional().describe("Only notes whose anchor, title or text contains this."),
     kind: z.enum(ANCHOR_KINDS).optional().describe("Only notes anchored to this kind of thing."),

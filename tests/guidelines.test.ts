@@ -65,7 +65,7 @@ describe("generated guidelines", () => {
 
   it("includes event handlers when the app has them", async () => {
     const text = generateGuidelines(await input("advanced"));
-    expect(text).toContain("- Work outside HTTP requests: 1 event handler (see the `list_handlers` tool).");
+    expect(text).toContain("- Work outside HTTP requests: 1 event handler (see the `list` tool).");
   });
 });
 

@@ -28,7 +28,7 @@ export const listEntities = defineTool({
           (relations.length ? `; relations: ${relations.join(", ")}` : ""),
       );
     }
-    lines.push("", "Use describe_entity for the columns of one entity.");
+    lines.push("", "Use describe for the columns of one entity.");
     return lines.join("\n");
   },
 });
@@ -50,7 +50,7 @@ export const describeEntity = defineTool({
       map.entities.find((candidate) => candidate.table?.toLowerCase() === wanted);
     if (!entity) {
       const close = suggest(map.entities.map((candidate) => candidate.name), name);
-      return `No entity named "${name}".` + (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use list_entities.");
+      return `No entity named "${name}".` + (close.length ? ` Did you mean: ${close.join(", ")}?` : " Use list with what: entities.");
     }
     const lines = [
       `${entity.name}${entity.table ? ` (table "${entity.table}")` : ""}, ${at(entity.file, entity.line)}` +

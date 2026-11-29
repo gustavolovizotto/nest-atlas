@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AppMap, AppModule, AppProvider, AppRoute, Decorator, Shape } from "../model/app-map";
+import type { AtlasConfig } from "../config/config";
 import { notesFor, type Note } from "../notes/store";
 
 /**
@@ -11,6 +12,10 @@ export interface ToolContext {
   /** Absolute project root; empty when a tool is run on a map alone. */
   root: string;
   notes: Note[];
+  /** The project's atlas.config.json, when the tool runs inside the server. */
+  config?: AtlasConfig;
+  /** Labels of every app and profile the project declares. */
+  targets?: string[];
 }
 
 const NO_CONTEXT: ToolContext = { root: "", notes: [] };
