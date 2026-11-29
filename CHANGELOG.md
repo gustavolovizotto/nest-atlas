@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.0 (in development)
+
+The project's purpose changes from mapping the app to verifying its architecture.
+
+- `nest-atlas check`: loads every app under every profile and applies the architecture rules. Explains a failed start from the source: which module provides the missing class, or which modules import each other.
+- `atlas.config.json`: apps and profiles, the project's own decorators, layers and rules. `init --config` drafts one from the source.
+- Ten rules, each configurable: `no-circular-modules`, `no-circular-injection`, `no-duplicate-provider`, `handlers-registered`, `layer-imports`, `class-injects`, `not-visible`, `routes-guarded`, `no-unused-exports`, `request-scope-budget`.
+- Baseline (`check --update-baseline`): only new violations fail.
+- `nest-atlas report`: interactive, self-contained HTML report. `--facts` prints the measured facts; `--analysis` adds a written review, validated against them.
+- `atlas-review` skill for Claude Code (`init --skill`).
+- Claude Code hook (`init --hook`): runs the check when the agent finishes and sends it back for what the session broke, once per problem.
+- MikroORM entities. Handler decorators declared in the config. Module lists built by functions, spreads and conditions are read from source.
+- Answers scale: a large app is summarized by layers and hubs, lists are paged.
+
+Breaking:
+
+- The MCP tools were reduced from 15 to 9 and renamed: `overview`, `find`, `describe`, `list`, `can_inject`, `impact`, `check`, `add_note`, `list_notes`. `diagnose` is replaced by `check`.
+- The map schema is version 3; each map belongs to one app and profile.
+
 ## 2.0.0
 
 Team notes anchored to the app's map.

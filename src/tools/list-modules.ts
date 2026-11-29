@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { controllersOf, declaredImports, defineTool, list, plural, providersOf, where } from "./shared";
 
+const COMPACT_ABOVE = 20;
+
 export const listModules = defineTool({
   name: "list_modules",
   title: "List modules",
@@ -37,6 +39,15 @@ export const listModules = defineTool({
       const flags = [mod.global ? "global" : null, mod.dynamic ? "dynamic" : null].filter(Boolean);
       const imports = [...new Set(declaredImports(map, mod).map((imported) => imported.name))];
       const exported = providersOf(map, mod).filter((provider) => provider.exported).length;
+      if (matching.length > COMPACT_ABOVE) {
+        // Many modules: one line each, with counts. `describe` gives the names for any one.
+        lines.push(
+          `- ${mod.name} (${where(mod)})${flags.length ? ` [${flags.join(", ")}]` : ""}: ` +
+            `imports ${imports.length}, ${plural(providersOf(map, mod).length, "provider")} (${exported} exported), ` +
+            plural(controllersOf(map, mod).length, "controller"),
+        );
+        continue;
+      }
       lines.push(
         `- ${mod.name} (${where(mod)})${flags.length ? ` [${flags.join(", ")}]` : ""}`,
         `    imports: ${list(imports)}`,

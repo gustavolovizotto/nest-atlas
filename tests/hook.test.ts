@@ -56,9 +56,8 @@ describe("agent hook", () => {
     expect(decision?.reason).toContain("Fix what this session introduced");
   });
 
-  it("gives up after three attempts instead of trapping the agent", () => {
-    expect(hook(root, "Stop").decision?.decision).toBe("block");
-    expect(hook(root, "Stop").decision?.decision).toBe("block");
+  it("speaks once per problem: an agent that stops again with the same failures is let through", () => {
+    expect(hook(root, "Stop").decision).toBeNull();
     expect(hook(root, "Stop").decision).toBeNull();
   });
 
