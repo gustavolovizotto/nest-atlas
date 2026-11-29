@@ -2,8 +2,6 @@
 
 **The architecture of your NestJS app, checked in seconds.**
 
-> This is the `v3` branch: version 3.0 in development. The released version is 2.0, on `main`.
-
 NestJS resolves dependencies when the app starts. So a provider that was never registered, an import that closes a cycle, or a worker profile that lost a module all compile, pass lint, and fail later: at the next boot, or in the one environment nobody runs locally. And the rules that keep a large app in shape ("controllers do not touch repositories", "the domain does not import integrations") live in people's heads until a pull request quietly breaks them.
 
 nest-atlas loads every app of your project, under every profile, in NestJS preview mode: nothing is instantiated, no database is opened, nothing listens on a port. It tells you which ones Nest cannot assemble and why, and checks the architecture rules your team wrote down.
@@ -38,6 +36,12 @@ It works for people, in CI, and for AI coding agents, which get the same check a
 ```bash
 npm install -D nest-atlas
 npx nest-atlas check
+```
+
+If the registry still serves an older version, the file attached to each [release](https://github.com/gustavolovizotto/nest-atlas/releases) is the same package:
+
+```bash
+npm install -D https://github.com/gustavolovizotto/nest-atlas/releases/download/v3.0.0/nest-atlas-3.0.0.tgz
 ```
 
 Without any configuration it loads `src/app.module.ts` and applies the default rules. To declare your apps, layers and rules, start from a draft written from your source:
@@ -184,8 +188,19 @@ With a warm cache the 300-module app takes 0.8 s. These are generated apps with 
 
 Code that runs while your files are being imported (top-level statements, `forRoot()` calls) does run, as it would in any tool that loads your app.
 
+## Does it work?
+
+Measured, with the criteria set before the code was written. Details and how to reproduce: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+**Catching defects: 20 of 20.** Twenty architecture defects of seven kinds, planted one at a time in a generated app of 150 modules, were all caught, in a median of 2.5 seconds, with no false positive on the clean app. Four more, of kinds the tool does not claim, were all missed: two because their rule was off, two because no rule exists for them (a module no app imports, two handlers for one route).
+
+**Helping an AI agent: a small gain, at a cost.** On ten code-writing tasks in a 50-module app, Claude finished 10 of 10 with nest-atlas against 9 of 10 without, and took 36% longer and 17% more usage. Without the tool it never left an app that could not start; the one failure was a team rule it had no way to know (a controller injecting a repository). So for agents the claim is narrow: it tells them the rules of the house and checks that they were followed.
+
+The defects, the tasks and the tool have the same author, and the apps are generated. The evidence is strongest for the check itself, as a tool for a team and its CI on an app big enough to have several roots, profiles nobody runs locally, and rules worth writing down.
+
 ## Limits
 
+- There is no rule for a module that no app imports, nor for two handlers registered on the same route.
 - An app that fails while its files are imported (environment validation at the top of a file) cannot be loaded without that environment. Its rules are still checked against the source; what dynamic modules register is then missing.
 - In source-only mode, a list of modules built by code is read as everything it may contain, not what it contains under one profile.
 - Entities: TypeORM and MikroORM. Prisma, Drizzle and Mongoose are not read.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (in development)
+## 3.0.0
 
 The project's purpose changes from mapping the app to verifying its architecture.
 

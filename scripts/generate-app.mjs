@@ -291,6 +291,14 @@ write(
   )}\n`,
 );
 
+// What was generated, for scripts that plant defects or set tasks in it.
+const workerLight = workerDomains.filter((_, index) => index % 2 === 0);
+const workerHeavy = workerDomains.filter((_, index) => index % 2 === 1);
+write(
+  "generated.json",
+  `${JSON.stringify({ modules: count, domains, integrations, shared: SHARED, dependencies: Object.fromEntries(dependencies), workerLight, workerHeavy }, null, 2)}\n`,
+);
+
 rmSync(target, { recursive: true, force: true });
 for (const [file, content] of files) {
   const full = join(target, file);
