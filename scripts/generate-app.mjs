@@ -228,6 +228,8 @@ const workerDomains = domains.filter((_, index) => index % 3 === 0);
 write(
   "src/worker/worker.module.ts",
   `import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { AuthGuard } from "../auth.guard";
 ${SHARED.map((name) => `import { ${pascal(name)}Module } from "../shared/${name}/${name}.module";`).join("\n")}
 ${workerDomains.map((name) => `import { ${pascal(name)}Module } from "../modules/${name}/${name}.module";`).join("\n")}
 
@@ -240,6 +242,7 @@ const heavy = [${workerDomains.filter((_, index) => index % 2 === 1).map((name) 
     ${workerDomains.filter((_, index) => index % 2 === 0).map((name) => `${pascal(name)}Module`).join(", ")},
     ...(light ? [] : heavy),
   ],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class WorkerModule {}
 `,
@@ -281,7 +284,6 @@ write(
         "layer-imports": ["error", { allow: { domain: ["shared"], integration: ["domain", "shared"] } }],
         "class-injects": ["error", { from: "*Controller", forbid: ["*Repository"] }],
         "routes-guarded": "error",
-        "no-unused-exports": "warn",
       },
     },
     null,

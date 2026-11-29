@@ -30,6 +30,26 @@ function listSourceFiles(dir: string, found: string[] = []): string[] {
  * Fingerprint of everything that can change the map: the tool itself, how the app is loaded,
  * the installed Nest version, the project's config files and every source file's content.
  */
+/**
+ * Content hash of a file, remembered while its size and modification time do not change.
+ * Every profile of a project reads the same sources: without this each one would read them again.
+ */
+const fileHashes = new Map<string, { stamp: string; hash: string }>();
+
+function hashFile(file: string): string | null {
+  try {
+    const stat = fs.statSync(file);
+    const stamp = `${stat.size}:${stat.mtimeMs}`;
+    const known = fileHashes.get(file);
+    if (known?.stamp === stamp) return known.hash;
+    const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    fileHashes.set(file, { stamp, hash });
+    return hash;
+  } catch {
+    return null;
+  }
+}
+
 export function computeCacheKey(project: ProjectInfo, toolVersion: string): string {
   const hash = createHash("sha256");
   hash.update(
@@ -49,12 +69,8 @@ export function computeCacheKey(project: ProjectInfo, toolVersion: string): stri
     ...project.sourceRoots.flatMap((dir) => listSourceFiles(dir)).sort(),
   ];
   for (const file of files) {
-    let content: Buffer;
-    try {
-      content = fs.readFileSync(file);
-    } catch {
-      continue;
-    }
+    const content = hashFile(file);
+    if (content === null) continue;
     hash.update(path.relative(project.root, file));
     hash.update("\0");
     hash.update(content);

@@ -7,6 +7,8 @@ const at = (violation: Violation) =>
 export interface RenderOptions {
   /** Also list the violations the baseline already knows. Default: only count them. */
   showKnown?: boolean;
+  /** How many violations of one rule to print before summarizing the rest. Default: 8. */
+  perRule?: number;
 }
 
 /** The check as text, for a terminal or for an agent to read. */
@@ -34,7 +36,21 @@ export function renderCheck(result: CheckResult, options: RenderOptions = {}): s
 
   if (shown.length > 0) {
     lines.push("", "Rules");
+    // A rule that fires hundreds of times is one finding, not hundreds of lines.
+    const perRule = options.perRule ?? 8;
+    const totals = new Map<string, number>();
+    for (const violation of shown) totals.set(violation.rule, (totals.get(violation.rule) ?? 0) + 1);
+    const printed = new Map<string, number>();
     for (const violation of shown) {
+      const count = (printed.get(violation.rule) ?? 0) + 1;
+      printed.set(violation.rule, count);
+      if (count > perRule) {
+        if (count === perRule + 1) {
+          const rest = (totals.get(violation.rule) ?? 0) - perRule;
+          lines.push(`         ... and ${rest} more of ${violation.rule}. See them all with --json.`);
+        }
+        continue;
+      }
       const where = at(violation);
       const everywhere = violation.targets.length === result.targets.length;
       lines.push(
